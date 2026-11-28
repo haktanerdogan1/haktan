@@ -1098,10 +1098,20 @@ function horseExtrasHTML(race, h) {
       ${idmanSplitsText(idm)} ${idmanDurumBadge(idm.galop_durumu)} ${fastest}
     `;
   }
+  const es = ex && !ex.failed && ex.earnings_summary;
+  const tl = v => (v || 0).toLocaleString('tr-TR') + ' TL';
+  const earnLine = es && (es.total || es.this_year) ? `
+    <div class="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-1 pt-1 border-t border-[#E8E3D8]">
+      <span class="text-[9px] font-extrabold text-[#8C5A3C] uppercase">Kazanç</span>
+      <span class="mono"><span class="text-[#57534E]">${es.year}:</span> <strong class="text-[#0F291E]">${tl(es.this_year)}</strong></span>
+      ${es.last_year ? `<span class="mono text-[#57534E]">${+es.year - 1}: ${tl(es.last_year)}</span>` : ''}
+      <span class="mono"><span class="text-[#57534E]">Toplam:</span> <strong class="text-[#18181B]">${tl(es.total)}</strong></span>
+    </div>` : '';
   const sf = seasonFlag(h);
   const seasonLine = sf ? `<div class="mt-1 pt-1 border-t border-[#E8E3D8] font-bold ${sf.type === 'weak' ? 'text-[#7A1C1C]' : 'text-[#0F291E]'}">${sf.text}</div>` : '';
   return `
     <div class="flex items-center gap-x-2 gap-y-0.5 flex-wrap">${karne}</div>
+    ${earnLine}
     ${surfacePrefLine(race, ex)}
     ${idman ? `<div class="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-1 pt-1 border-t border-[#E8E3D8]">${idman}</div>` : ''}
     ${seasonLine}

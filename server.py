@@ -1480,7 +1480,7 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
     if not at_id:
         return {"races": [], "summary": None, "pedigree": None, "surface_summary": {}}
 
-    cache_key = f"history_v6_{at_id}_{today_weight}_{target_dist}_{int(bool(is_arab))}_{int(bool(lite))}"
+    cache_key = f"history_v7_{at_id}_{today_weight}_{target_dist}_{int(bool(is_arab))}_{int(bool(lite))}"
     cached = cache_get(cache_key, TTL_HISTORY)
     if cached is not None:
         return cached
@@ -1599,6 +1599,17 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
                         "surfaces": {sn: sum(1 for r in yr_races if r["p_name"] == sn) for sn in ("Çim", "Kum", "Sentetik")}})
             yearly.append(blk)
     yearly.sort(key=lambda b: b["year"], reverse=True)
+    # Kazanç özeti (kartlar için): bu yıl, geçen yıl ve toplam (TJK resmi özetindeki TOPLAM, yoksa yılların toplamı)
+    total_row = next((c for c in summary_rows if tr_upper(c[0]) == "TOPLAM"), None)
+    total_val = parse_tl(total_row[7]) if total_row and len(total_row) > 7 else sum(parse_tl(b["earnings"]) for b in yearly)
+    this_y = str(tr_now().year)
+    by_year = {b["year"]: parse_tl(b["earnings"]) for b in yearly}
+    earnings_summary = {
+        "year": this_y, "this_year": by_year.get(this_y, 0), "last_year": by_year.get(str(int(this_y) - 1), 0),
+        "total": total_val,
+        "this_year_str": format_tl(by_year.get(this_y, 0)), "last_year_str": format_tl(by_year.get(str(int(this_y) - 1), 0)),
+        "total_str": format_tl(total_val),
+    }
 
     # --- İl (hipodrom) karnesi ---
     by_city = []
@@ -1716,6 +1727,7 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
         "summary": summary,
         "career_stats": career_stats,
         "class_breakdown": class_breakdown,
+        "earnings_summary": earnings_summary,
         "hp_history": hp_history,
         "pedigree": pedigree_tree,
         "surface_summary": surface_summary,
@@ -1743,6 +1755,7 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
                              for k, v in result["surface_pref"].items()},
             "total_career_races": result["total_career_races"],
             "surface_summary": {"TOPLAM": surface_summary.get("TOPLAM")},
+            "earnings_summary": earnings_summary,
             # Koşu ekranındaki Sınıf Sıralaması için (Grup 1 … Maiden)
             "class_breakdown": [{k: b[k] for k in ("key", "label", "order", "starts", "w1", "top3_pct", "best_pos", "last_date")}
                                 for b in class_breakdown],
