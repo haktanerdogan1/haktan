@@ -751,6 +751,18 @@ function renderCurrentRace() {
 // SINIF SIRALAMASI — atlar geçmişte koştukları en iyi sınıfa göre (Grup 1 en üstte, Maiden en altta).
 // Bugünkü koşudan daha iyi sınıflarda koşmuş atlar "SINIF DÜŞÜYOR" ile öne çıkar.
 // ------------------------------------------------------------------
+// 14.06.2024 -> 14.06.24 ; kaç gün/ay/yıl önce
+function shortDate(d) { const p = (d || '').split('.'); return p.length === 3 ? `${p[0]}.${p[1]}.${p[2].slice(2)}` : d; }
+function agoText(d) {
+  const t = parseDMY(d);
+  if (!t) return '';
+  const days = Math.floor((Date.now() - t) / 86400000);
+  if (days < 31) return `${days} gün önce`;
+  if (days < 365) return `${Math.floor(days / 30)} ay önce`;
+  const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30);
+  return `${y} yıl${m ? ` ${m} ay` : ''} önce`;
+}
+
 // Sınıf puanı (yüksek = daha iyi): Şartlı 1 / Maiden / Şartlı 19 aynı seviye; Handikap puanına göre
 function classScore(key) {
   const k = key || '';
@@ -777,7 +789,8 @@ function renderClassCard(race) {
     const cb = ex && !ex.failed ? (ex.class_breakdown || []) : null;
     const cs = ex && ex.career_stats;
     const best = cb && cb.length ? cb.reduce((a, b) => (classScore(b.key) > classScore(a.key) ? b : a)) : null;
-    const better = cb ? cb.filter(isBetter).sort((a, b) => classScore(b.key) - classScore(a.key)) : [];
+    // Bugünden iyi sınıflar: o sınıfta en son koştuğu tarihe göre eskiden yeniye
+    const better = cb ? cb.filter(isBetter).sort((a, b) => parseDMY(a.last_date) - parseDMY(b.last_date)) : [];
     return { h, cb, cs, best, better, loaded: !!ex, starts: cs ? cs.starts : (cb ? 0 : null) };
   });
   const loadedRows = rows.filter(r => r.cb);
@@ -785,7 +798,7 @@ function renderClassCard(race) {
   const pending = rows.filter(r => !r.loaded && r.h.at_id).length;
   const open = !!STATE.classOpen;
   const nBetter = rows.filter(r => r.better.length).length;
-  const chip = b => `<span class="inline-block px-1.5 py-0.5 rounded border text-[10px] mr-1 mb-1 ${isBetter(b) ? 'border-[#0F291E]/40 bg-[#0F291E]/5 text-[#0F291E] font-bold' : isSame(b) ? 'border-[#A67C37]/50 bg-[#A67C37]/10 text-[#18181B]' : 'border-[#E2DDD2] text-[#57534E]'}">${b.label}: ${b.starts}K${b.w1 ? ` • ${b.w1} gal.` : ''} • İlk3 %${b.top3_pct}${b.best_pos ? ` • en iyi ${b.best_pos}.` : ''}</span>`;
+  const chip = b => `<span class="inline-block px-1.5 py-0.5 rounded border text-[10px] mr-1 mb-1 ${isBetter(b) ? 'border-[#0F291E]/40 bg-[#0F291E]/5 text-[#0F291E] font-bold' : isSame(b) ? 'border-[#A67C37]/50 bg-[#A67C37]/10 text-[#18181B]' : 'border-[#E2DDD2] text-[#57534E]'}">${b.label}: ${b.starts}K${b.w1 ? ` • ${b.w1} gal.` : ''} • İlk3 %${b.top3_pct}${b.best_pos ? ` • en iyi ${b.best_pos}.` : ''}${b.last_date ? ` • son ${shortDate(b.last_date)}` : ''}</span>`;
   el.innerHTML = `
     <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
       <span class="serif-title text-sm font-bold text-[#0F291E] uppercase">🏆 Sınıf Sıralaması</span>
@@ -800,10 +813,10 @@ function renderClassCard(race) {
             <span class="flex-1 min-w-0 font-bold text-[#18181B] truncate">${r.h.name}</span>
             ${r.better.length ? '<span class="px-1 rounded bg-[#0F291E] text-[#E6C762] text-[9px] font-extrabold flex-shrink-0">SINIF DÜŞÜYOR</span>'
               : (r.best && todayScore != null && classScore(r.best.key) < todayScore - CLASS_MARGIN ? '<span class="px-1 rounded bg-[#7A1C1C]/10 text-[#7A1C1C] text-[9px] font-extrabold flex-shrink-0">SINIF YÜKSELİYOR</span>' : '')}
-            <span class="text-[10px] text-[#44403C] flex-shrink-0 w-[92px] text-right">${r.best ? `en iyi: <strong>${r.best.label}</strong>` : (r.loaded ? (r.starts ? '' : 'ilk koşu') : '…')}</span>
+            <span class="text-[10px] text-[#44403C] flex-shrink-0 w-[112px] text-right leading-tight">${r.best ? `en iyi: <strong>${r.best.label}</strong>${r.best.last_date ? `<div class="text-[9px] text-[#57534E]">son: ${shortDate(r.best.last_date)} • ${agoText(r.best.last_date)}</div>` : ''}` : (r.loaded ? (r.starts ? '' : 'ilk koşu') : '…')}</span>
             <span class="mono text-[10px] flex-shrink-0 w-[70px] text-right" title="Tüm koşularında ilk 3 yüzdesi">${r.cs && r.cs.starts ? `İlk3 <strong class="text-[#0F291E]">%${r.cs.top3_pct}</strong>` : ''}</span>
           </div>
-          ${r.better.length ? `<div class="text-[10px] text-[#0F291E] pl-9 leading-snug">Bugünden iyi koşular: ${r.better.map(b => `${b.label} (${b.starts}K${b.best_pos ? `, en iyi ${b.best_pos}.` : ''})`).join(' • ')}</div>` : ''}
+          ${r.better.length ? `<div class="text-[10px] text-[#0F291E] pl-9 leading-snug">Bugünden iyi koşular <span class="text-[#78716C]">(eskiden yeniye)</span>: ${r.better.map(b => `<strong>${b.label}</strong> (${b.starts}K${b.best_pos ? `, en iyi ${b.best_pos}.` : ''}${b.last_date ? `, son ${shortDate(b.last_date)}` : ''})`).join(' → ')}</div>` : ''}
           ${open && r.cb && r.cb.length ? `<div class="pl-9 pt-1">${[...r.cb].sort((a, b) => classScore(b.key) - classScore(a.key)).map(chip).join('')}</div>` : ''}
         </div>`).join('')}
     </div>
