@@ -1480,7 +1480,7 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
     if not at_id:
         return {"races": [], "summary": None, "pedigree": None, "surface_summary": {}}
 
-    cache_key = f"history_v5_{at_id}_{today_weight}_{target_dist}_{int(bool(is_arab))}_{int(bool(lite))}"
+    cache_key = f"history_v6_{at_id}_{today_weight}_{target_dist}_{int(bool(is_arab))}_{int(bool(lite))}"
     cached = cache_get(cache_key, TTL_HISTORY)
     if cached is not None:
         return cached
@@ -1643,7 +1643,7 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
         counts = [sum(1 for p in g["positions"] if p == i) for i in range(1, 6)]
         blk = build_finish_block(len(g["positions"]) + g["dnf"], counts)
         blk.update({
-            "key": g["key"], "label": g["label"], "last_date": g["last"],
+            "key": g["key"], "label": g["label"], "last_date": g["last"], "order": g["order"],
             "avg_pos": round(sum(g["positions"]) / len(g["positions"]), 1) if g["positions"] else None,
             "best_pos": min(g["positions"]) if g["positions"] else None,
         })
@@ -1743,6 +1743,9 @@ def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_ar
                              for k, v in result["surface_pref"].items()},
             "total_career_races": result["total_career_races"],
             "surface_summary": {"TOPLAM": surface_summary.get("TOPLAM")},
+            # Koşu ekranındaki Sınıf Sıralaması için (Grup 1 … Maiden)
+            "class_breakdown": [{k: b[k] for k in ("key", "label", "order", "starts", "w1", "top3_pct", "best_pos", "last_date")}
+                                for b in class_breakdown],
         }
     cache_set(cache_key, result)
     return result
@@ -2453,6 +2456,10 @@ def parse_tjk_csv(csv_text, html_extras=None):
     for r in races:
         r["scratched"] = [{"no": h["no"], "name": h["name"]} for h in r["horses"] if h.get("is_scratched")]
         r["horses"] = [h for h in r["horses"] if not h.get("is_scratched")]
+
+    # Koşunun sınıfı (Grup 1 … Maiden): Sınıf Sıralaması kartı bugünkü sınıfla kıyaslar
+    for r in races:
+        r["class_key"], r["class_label"], r["class_order"] = classify_race(r.get("condition", ""))
 
     # Koşunun TJK kodu (idman sayfası için): atların idman bağlantılarındaki en sık kod
     for r in races:
