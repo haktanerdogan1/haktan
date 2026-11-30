@@ -1797,10 +1797,88 @@ function loadDayiMaiden() {
   });
 }
 
+// Dayının simülasyonlu raporu (/api/dayi): hazır değilse arkada hazırlanır, birkaç saniyede bir sorulur
+const DAYI = { key: null, data: null, progress: '', timer: null };
+function loadDayiReport() {
+  const p = STATE.program;
+  if (!p) return;
+  const key = `${p.date}|${p.city_id}`;
+  if (DAYI.key !== key) { DAYI.key = key; DAYI.data = null; DAYI.progress = ''; }
+  if (DAYI.data || DAYI.timer) return;
+  const ask = () => {
+    DAYI.timer = null;
+    if (DAYI.key !== key) return;
+    fetchJSON(`/api/dayi?date=${encodeURIComponent(p.date)}&city_id=${encodeURIComponent(p.city_id)}`).then(d => {
+      if (DAYI.key !== key) return;
+      if (d.pending) {
+        DAYI.progress = d.progress || '';
+        if (STATE.activeTab === 'altili') DAYI.timer = setTimeout(ask, 4000);
+      } else {
+        DAYI.data = d;
+      }
+      if (STATE.activeTab === 'altili') renderDayi();
+    }).catch(() => { if (STATE.activeTab === 'altili') DAYI.timer = setTimeout(ask, 8000); });
+  };
+  ask();
+}
+
+function dayiReportHTML(d, p, horseLink, bubble) {
+  const races = p.races || [];
+  const raceIdx = no => races.findIndex(r => r.race_no === no);
+  const why = (x, n = 3) => x.plus && x.plus.length ? x.plus.slice(0, n).join(', ') : '';
+  const minus = x => x.minus && x.minus.length ? ` <span class="text-[#7A1C1C]">ama ${x.minus.slice(0, 2).join(', ')}</span>` : '';
+  return `
+    <div>
+      <div class="serif-title text-base font-bold text-[#7A1C1C] uppercase mb-1.5">🎯 Benim en çok güvendiğim sürprizler</div>
+      ${d.surprises.length ? d.surprises.map((s, i) => `
+        <div class="flex items-start gap-2 mb-1.5">
+          <span class="mono font-extrabold text-white bg-[#7A1C1C] rounded px-1.5 py-0.5 text-[11px] flex-shrink-0">${s.race_no}. K</span>
+          ${bubble(`${horseLink(s.race_no, s.no, `<strong>#${s.no} ${s.name}</strong>`)} — ${pickLine(DAYI_SURP, s.no + i)}
+            <div class="text-[11px] text-[#0F291E] mt-0.5">✓ ${why(s, 4)}${minus(s)}</div>
+            <div class="text-[10px] text-[#57534E]">500 koşuda %${s.win} birinci, %${s.top3} ilk 3 • tahmini derece ${s.time}</div>`)}
+        </div>`).join('')
+        : bubble('Bugün içime sinen sürpriz yok yeğenim; zorlamayalım, favorilerle gidelim.')}
+    </div>
+    <div>
+      <div class="serif-title text-base font-bold text-[#0F291E] uppercase mb-1.5">🔒 Tek atılacak atlar</div>
+      ${d.teks.length ? d.teks.map(t => `
+        <div class="flex items-start gap-2 mb-1.5">
+          <span class="mono font-extrabold text-[#E6C762] bg-[#0F291E] rounded px-1.5 py-0.5 text-[11px] flex-shrink-0">${t.race_no}. K</span>
+          ${bubble(`${horseLink(t.race_no, t.no, `<strong>#${t.no} ${t.name}</strong>`)} — ${pickLine(DAYI_TEK, t.no)}
+            ${why(t) ? `<div class="text-[11px] text-[#0F291E] mt-0.5">✓ ${why(t, 4)}${minus(t)}</div>` : ''}
+            <div class="text-[10px] text-[#57534E]">500 koşuda %${t.win} birinci (en yakın rakibi %${t.rival}) • tahmini derece ${t.time}</div>`)}
+        </div>`).join('')
+        : bubble('Bugün gözü kapalı tek atılacak at yok; her ayağa en az iki at yaz.')}
+    </div>
+    <div>
+      <div class="serif-title text-base font-bold text-[#0F291E] uppercase mb-1.5">🏇 Dayının ilk 5 tahmini</div>
+      <div class="space-y-1.5">
+        ${d.races.map(r => `
+          <div class="bg-white border border-[#E2D3B0] rounded-lg px-2.5 py-1.5">
+            <div class="flex items-center justify-between text-[10px] font-bold text-[#8C5A3C] gap-2">
+              <span>${r.race_no}. Koşu • ${r.time} • ${r.distance}m ${r.surface} • ${r.class_label || ''}</span>
+              <span class="text-[#78716C] font-semibold whitespace-nowrap">kazanan ≈ ${r.win_time}</span>
+            </div>
+            <div class="mt-1 space-y-0.5">
+              ${r.top5.map((h, i) => `
+                <div onclick="selectRace(${raceIdx(r.race_no)}); switchTab('race'); openHorseModal(${h.no});" class="cursor-pointer flex items-start gap-1.5 text-[11px]">
+                  <span class="mono font-extrabold w-5 flex-shrink-0 ${i === 0 ? 'text-[#7A1C1C]' : 'text-[#0F291E]'}">${i + 1}.</span>
+                  <span class="min-w-0 flex-1"><strong class="text-[#18181B]">#${h.no} ${h.name}</strong>
+                    <span class="mono text-[10px] text-[#57534E]">%${h.win} • ort. ${h.avg_pos}. • ${h.time}</span>
+                    ${i < 3 && (h.plus.length || h.minus.length) ? `<div class="text-[10px] text-[#0F291E] leading-snug">${h.plus.length ? '✓ ' + why(h, 3) : ''}${minus(h)}</div>` : ''}</span>
+                </div>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
 function renderDayi() {
   const el = document.getElementById('dayiPanel');
   const p = STATE.program;
   if (!el || !p) return;
+  if (STATE.activeTab === 'altili') loadDayiReport();
+  const rep = DAYI.key === `${p.date}|${p.city_id}` ? DAYI.data : null;
   const races = p.races || [];
   const hasAgf = r => r.horses.reduce((a, h) => a + (h.agf_pct || 0), 0) > 10;
   const ranked = races.map(r => {
@@ -1833,6 +1911,8 @@ function renderDayi() {
       </div>
 
       <div class="p-3 space-y-3">
+        ${rep ? dayiReportHTML(rep, p, horseLink, bubble) : `
+        <div class="text-[11px] text-[#8C5A3C] bg-[#F7F1E3] border border-[#E2D3B0] rounded-lg px-2.5 py-1.5">⏳ Dayı her koşuyu 500 kez koşturup sınıf, form, jokey ve kiloya bakıyor${DAYI.progress ? ` (${DAYI.progress})` : ''}… Hazır olana kadar hızlı tahminler:</div>
         <div>
           <div class="serif-title text-base font-bold text-[#7A1C1C] uppercase mb-1.5">🎯 Benim en çok güvendiğim sürprizler</div>
           ${!d ? '<div class="text-[11px] text-[#57534E]">⏳ Dayı sürprizleri tartıyor (ilk açılışta biraz sürebilir)…</div>'
@@ -1870,7 +1950,8 @@ function renderDayi() {
               </div>`).join('')}
           </div>
         </div>
-        <div class="text-[9px] text-[#78716C] leading-snug">Dayının sözleri eğlence içindir. Tahminler sitenin istatistiklerinden gelir: AGF açıklanınca halkın düzeltilmiş şansı (geçmiş testlerde en iyi tahminci), yoksa modelin şansı. Kazanç garantisi yoktur.</div>
+        `}
+        <div class="text-[9px] text-[#78716C] leading-snug">${rep ? 'Sıralama ve yüzdeler: her koşunun 500 kez simülasyonu (kazanma sıklığı AGF / Maiden modeli / modele oturtulur). Gerekçeler: önceki koşulardaki sınıfı (Sınıf Sıralaması ile aynı puanlama), son 3 koşu formu, jokeyin il başarısı ve formu, puanına göre kilo, pist tercihi. Geçmiş testlerde jokey ve antrenör işaretleri AGF üstüne kazanç sağlamadı; gerekçeler açıklama içindir. ' : ''}Dayının sözleri eğlence içindir. Tahminler sitenin istatistiklerinden gelir: AGF açıklanınca halkın düzeltilmiş şansı (geçmiş testlerde en iyi tahminci), yoksa modelin şansı. Kazanç garantisi yoktur.</div>
       </div>
     </div>`;
 }

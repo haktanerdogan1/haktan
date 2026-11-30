@@ -2997,6 +2997,14 @@ def warm_once(days=2):
                         fn(date_str, c["id"], r["race_no"])
                     except Exception:
                         pass
+            # Dayının günlük raporu (koşuların simülasyonları hazır olduktan sonra hızlı)
+            _wait_for_users()
+            WARM_STATE["step"] = f"{date_str} {c['name']} dayının raporu"
+            try:
+                import dayi as DY
+                DY.city_report(date_str, c["id"])
+            except Exception:
+                pass
     # Son olarak bugünün at karneleri (kartlardaki pist / mevsim bilgisi); en çok istek bunlar
     date_str = today.strftime("%d/%m/%Y")
     try:
@@ -3188,6 +3196,19 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
                 fn = {"/api/maiden": race_maiden, "/api/maiden_family": race_family, "/api/race_trainers": race_trainers,
                       "/api/simulate": race_simulation}[parsed.path]
                 self.send_json(200, {"ok": True, "data": fn(date_str, city_id, int(race_no))})
+            except Exception as e:
+                self.send_json(500, {"ok": False, "error": str(e)})
+            return
+
+        if parsed.path == "/api/dayi":
+            params = urllib.parse.parse_qs(parsed.query)
+            date_str = params.get("date", [tr_now().strftime("%d/%m/%Y")])[0]
+            city_id = params.get("city_id", [""])[0]
+            try:
+                if not (re.match(r'^\d{2}/\d{2}/\d{4}$', date_str) and city_id.isdigit()):
+                    raise ValueError("Geçersiz parametre")
+                import dayi as DY
+                self.send_json(200, {"ok": True, "data": DY.city_report_async(date_str, city_id)})
             except Exception as e:
                 self.send_json(500, {"ok": False, "error": str(e)})
             return
