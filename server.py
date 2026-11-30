@@ -70,18 +70,42 @@ def cache_get(key, ttl):
         ts, value = item
         if time.time() - ts > ttl:
             if not key.startswith("prog_"):  # bültenin eski kopyası yenilenirken gösterilebilsin
-                CACHE.pop(key, None)
+                _cache_drop(key)
             return None
         return value
+
+
+# Bellek sınırı: kayıt sayısı değil yaklaşık boyut. Eski sınır (600 kayıt) ön hazırlığın bir turunda
+# aşılıyor, hazırlanan veriler hemen siliniyordu. Ham TJK sayfaları (~100 KB) baskın; diğerleri küçük.
+CACHE_MAX_BYTES = int(os.environ.get("CACHE_MAX_MB", "150")) * 1024 * 1024
+CACHE_MAX_ENTRIES = 8000
+CACHE_SIZES = {}
+CACHE_STATS = {"bytes": 0, "evicted": 0}
+
+
+def _approx_size(value):
+    if isinstance(value, str):
+        return len(value) + 64
+    return 2048  # ayrıştırılmış sözlük/listeler: kabaca
 
 
 def cache_set(key, value):
     with CACHE_LOCK:
         CACHE[key] = (time.time(), value)
-        # Bellek sınırı: en eski kayıtları at
-        if len(CACHE) > 600:
-            for k, _ in sorted(CACHE.items(), key=lambda kv: kv[1][0])[:100]:
-                CACHE.pop(k, None)
+        size = _approx_size(value)
+        CACHE_STATS["bytes"] += size - CACHE_SIZES.get(key, 0)
+        CACHE_SIZES[key] = size
+        if CACHE_STATS["bytes"] > CACHE_MAX_BYTES or len(CACHE) > CACHE_MAX_ENTRIES:
+            # En eski %15'i at (her eklemede sıralamamak için toplu)
+            for k, _ in sorted(CACHE.items(), key=lambda kv: kv[1][0])[:max(1, len(CACHE) * 15 // 100)]:
+                _cache_drop(k)
+                CACHE_STATS["evicted"] += 1
+
+
+def _cache_drop(k):
+    """CACHE_LOCK tutulurken çağrılır."""
+    CACHE.pop(k, None)
+    CACHE_STATS["bytes"] -= CACHE_SIZES.pop(k, 0)
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -3107,7 +3131,9 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
             # Render çalışan sürümün commit kodunu RENDER_GIT_COMMIT ile verir: yayındaki sürüm buradan görülür
             self.send_json(200, {"ok": True, "time": tr_now().strftime("%Y-%m-%d %H:%M:%S"),
                                  "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,
-                                 "warm": WARM_STATE})
+                                 "warm": WARM_STATE,
+                                 "cache": {"entries": len(CACHE), "mb": round(CACHE_STATS["bytes"] / 1048576, 1),
+                                           "evicted": CACHE_STATS["evicted"]}})
             return
 
         if parsed.path == "/api/horse_relatives":
@@ -3234,7 +3260,7 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
                 volatile = ("prog_", "cities_", "surprise_", "idman_", "raw_https://www.tjk.org/TR/YarisSever/Info/")
                 with CACHE_LOCK:
                     for k in [k for k in CACHE if k.startswith(volatile)]:
-                        CACHE.pop(k, None)
+                        _cache_drop(k)
 
             try:
                 data = None

@@ -368,3 +368,21 @@ class TestApprentice(unittest.TestCase):
         self.assertEqual(S.apprentice_info("ŞARTLI 4/Y2", 0)["y_allowance_kg"], 3)
         self.assertEqual(S.apprentice_info("ŞARTLI 4/Y2", 40)["y_allowance_kg"], 1)
         self.assertEqual(S.apprentice_info("ŞARTLI 3/Y3", 100)["y_allowance_kg"], 1)
+
+
+class CacheLimitTests(unittest.TestCase):
+    def test_size_based_eviction_keeps_recent(self):
+        import server as S
+        old_max = S.CACHE_MAX_BYTES
+        try:
+            S.CACHE_MAX_BYTES = 50_000
+            for i in range(20):
+                S.cache_set(f"zz_test_{i}", "x" * 5000)
+            self.assertLessEqual(S.CACHE_STATS["bytes"], 50_000 + 5100)
+            self.assertIsNotNone(S.cache_get("zz_test_19", 60))  # en yeni kalır
+            self.assertIsNone(S.cache_get("zz_test_0", 60))       # en eski gider
+        finally:
+            S.CACHE_MAX_BYTES = old_max
+            with S.CACHE_LOCK:
+                for k in [k for k in S.CACHE if k.startswith("zz_test_")]:
+                    S._cache_drop(k)
