@@ -1094,7 +1094,34 @@ function renderIdmanCard(race) {
         <div class="mono font-extrabold text-lg">${best.idm.son_400 != null ? best.idm.son_400.toFixed(2) : '—'}</div>
       </div>
     </div>` : '';
-  el.innerHTML = head + bestHTML + `
+  // KOŞUNUN ENLERİ: her ara mesafede en hızlı idman, en taze idman, rahat koşup en hızlı olan
+  const withIdm = rows.filter(x => x.idm);
+  const byDist = {};
+  const nAt = {};
+  withIdm.forEach(({ h, idm }) => (idm.splits || []).forEach(sp => {
+    if (!sp.sec) return;
+    nAt[sp.dist] = (nAt[sp.dist] || 0) + 1;
+    const cur = byDist[sp.dist];
+    if (!cur || sp.sec < cur.sec || (sp.sec === cur.sec && (idm.durum_rank || 9) < (cur.idm.durum_rank || 9))) byDist[sp.dist] = { h, idm, sec: sp.sec, time: sp.time };
+  }));
+  const dists = Object.keys(byDist).map(Number).sort((a, b) => a - b);
+  const freshest = withIdm.filter(x => x.idm.days_before != null).sort((a, b) => a.idm.days_before - b.idm.days_before)[0];
+  const relaxed = withIdm.filter(x => x.idm.durum_rank && x.idm.durum_rank <= 2 && x.idm.son_400 != null).sort((a, b) => a.idm.son_400 - b.idm.son_400)[0];
+  const cell = (label, x, val, sub) => `<div onclick="openHorseModal(${x.h.no})" class="cursor-pointer rounded-lg border border-[#E2D3B0] bg-[#FBF6EA] px-2 py-1.5">
+      <div class="text-[9px] uppercase font-extrabold text-[#8C5A3C]">${label}</div>
+      <div class="text-[11px] font-bold text-[#18181B] truncate">#${x.h.no} ${x.h.name}</div>
+      <div class="mono text-[11px] font-extrabold text-[#7A1C1C]">${val}${sub ? ` <span class="text-[9px] font-normal text-[#57534E]">${sub}</span>` : ''}</div>
+    </div>`;
+  const enler = withIdm.length ? `
+    <div class="mb-2">
+      <div class="text-[10px] font-extrabold uppercase text-[#0F291E] mb-1">🏅 Koşunun Enleri (idman)</div>
+      <div class="grid grid-cols-2 gap-1.5">
+        ${dists.map(dd => cell(`En hızlı ${dd} m`, byDist[dd], byDist[dd].time, [byDist[dd].idm.galop_durumu ? byDist[dd].idm.galop_durumu.toLocaleLowerCase('tr-TR') : '', nAt[dd] === 1 ? '(tek at)' : `(${nAt[dd]} at)`].filter(Boolean).join(' '))).join('')}
+        ${relaxed && relaxed.h.no !== (best && best.h.no) ? cell('Rahat koşup en hızlı', relaxed, relaxed.idm.son_400.toFixed(2) + ' (son 400)', relaxed.idm.galop_durumu.toLocaleLowerCase('tr-TR')) : ''}
+        ${freshest ? cell('En taze idman', freshest, freshest.idm.days_before + ' gün önce', freshest.idm.tur || '') : ''}
+      </div>
+    </div>` : '';
+  el.innerHTML = head + bestHTML + enler + `
     <div class="overflow-x-auto -mx-1"><table class="w-full text-[11px] whitespace-nowrap">
       <thead><tr class="text-[9px] uppercase text-[#8C5A3C] font-extrabold border-b border-[#D8D2C5]">
         <th class="text-left pb-1 px-1">Sıra</th><th class="text-left pb-1 px-1">At</th><th class="text-right pb-1 px-1">Son 400</th>
