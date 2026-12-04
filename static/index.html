@@ -195,6 +195,9 @@
         <!-- Başhandikapçı Uyarıları: kilo marjı ve mevsim -->
         <div id="raceWarnings" class="club-card rounded-xl p-3 border-l-4 border-l-[#7A1C1C] hidden"></div>
 
+        <!-- İdman Sıralaması: koşudaki atların son idmanları iyiden kötüye -->
+        <div id="idmanCard" class="club-card rounded-xl p-3 border-l-4 border-l-[#8C5A3C] hidden"></div>
+
         <!-- Maiden / Şartlı 1 / Şartlı 19: geçmişi az atlar için ayrı analiz -->
         <div id="maidenCard" class="club-card rounded-xl p-3 border-l-4 border-l-[#A67C37] hidden"></div>
 
@@ -205,6 +208,7 @@
             <button onclick="setSortMode('quant')" id="sort-quant" class="px-2.5 py-1 rounded-md bg-[#0F291E] text-[#F9F6F0] font-bold text-[11px]">Bülten Puanı</button>
             <button onclick="setSortMode('agf')" id="sort-agf" class="px-2.5 py-1 rounded-md bg-[#E8E3D8] text-[#44403C] font-semibold text-[11px]">AGF Oranı</button>
             <button onclick="setSortMode('no')" id="sort-no" class="px-2.5 py-1 rounded-md bg-[#E8E3D8] text-[#44403C] font-semibold text-[11px]">At No</button>
+            <button onclick="setSortMode('idman')" id="sort-idman" class="px-2.5 py-1 rounded-md bg-[#E8E3D8] text-[#44403C] font-semibold text-[11px]">İdman</button>
           </div>
           <span id="raceHorseCount" class="text-[11px] text-[#57534E] font-semibold mono"></span>
         </div>

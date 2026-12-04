@@ -461,7 +461,7 @@ function renderSurpriseKarne() {
 
 function setSortMode(mode) {
   STATE.sortMode = mode;
-  ['quant', 'agf', 'no'].forEach(m => {
+  ['quant', 'agf', 'no', 'idman'].forEach(m => {
     const btn = document.getElementById(`sort-${m}`);
     if (m === mode) {
       btn.className = 'px-2.5 py-1 rounded-md bg-[#0F291E] text-[#F9F6F0] font-bold text-[11px]';
@@ -606,6 +606,9 @@ function renderCurrentRace() {
     displayHorses.sort((a, b) => a.model_rank - b.model_rank);
   } else if (STATE.sortMode === 'agf') {
     displayHorses.sort((a, b) => (b.agf_pct - a.agf_pct) || (a.model_rank - b.model_rank));
+  } else if (STATE.sortMode === 'idman') {
+    const order = new Map(idmanRanking(race).map((x, i) => [x.h.no, i]));
+    displayHorses.sort((a, b) => (order.get(a.no) ?? 999) - (order.get(b.no) ?? 999));
   } else {
     displayHorses.sort((a, b) => a.no - b.no);
   }
@@ -736,6 +739,7 @@ function renderCurrentRace() {
   renderDistanceCompare(race);
   renderRaceWarnings(race);
   renderClassCard(race);
+  renderIdmanCard(race);
   renderMaidenCard(race);
   loadRaceTrainers(race);
   loadRaceExtras(race);
@@ -985,6 +989,13 @@ function isCurrentRace(race) {
 function loadRaceExtras(race) {
   ensureRaceIdman(race).then(() => {
     if (!isCurrentRace(race)) return;
+    renderIdmanCard(race);
+    // İdmana göre dizilim seçiliyse idmanlar gelince kartları yeniden sırala (bir kez)
+    if (STATE.sortMode === 'idman' && !race._idmanSorted && race.kosu_kodu && STATE.idman[race.kosu_kodu]) {
+      race._idmanSorted = true;
+      renderCurrentRace();
+      return;
+    }
     race.horses.forEach(h => paintHorseExtras(race, h));
   });
   // Hafif karne yalnız o mesafenin derecelerini taşır: başka mesafede koşuyorsa yeniden iste
@@ -1041,6 +1052,71 @@ function idmanDurumBadge(durum) {
             : u.includes('ÇALIŞ') ? 'bg-[#F7F1E3] text-[#8C5A3C] border border-[#A67C37]/40'
             : 'bg-[#7A1C1C]/10 text-[#7A1C1C]';
   return `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cls}">${durum}</span>`;
+}
+
+// İdman sıralaması (iyiden kötüye): önce son 400 m derecesi olanlar (hızlıdan yavaşa), sonra yalnız
+// uzun mesafe temposu olanlar (200 m başına ortalama), en sonda idmanı olmayanlar
+function idmanRanking(race) {
+  return race.horses.map(h => ({ h, idm: idmanForHorse(race, h) || null })).sort((a, b) => {
+    const g = x => !x.idm ? 2 : x.idm.son_400 ? 0 : x.idm.pace_200 ? 1 : 2;
+    const v = x => !x.idm ? 0 : x.idm.son_400 || x.idm.pace_200 || 0;
+    // Eşit derecede: daha rahat koşan (çok rahat < rahat < çalışarak), sonra daha yeni idman önde
+    const effort = x => (x.idm && x.idm.durum_rank) || 9;
+    const age = x => (x.idm && x.idm.days_before != null) ? x.idm.days_before : 999;
+    return (g(a) - g(b)) || (v(a) - v(b)) || (effort(a) - effort(b)) || (age(a) - age(b)) || (a.h.no - b.h.no);
+  });
+}
+
+function renderIdmanCard(race) {
+  const el = document.getElementById('idmanCard');
+  if (!el) return;
+  if (!race.kosu_kodu) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const d = STATE.idman[race.kosu_kodu];
+  const head = `<div class="flex items-center justify-between gap-2 mb-1.5">
+      <span class="serif-title text-sm font-bold text-[#8C5A3C] uppercase">⏱️ İdman Sıralaması</span>
+      <span class="text-[10px] text-[#57534E]">iyiden kötüye • son 400 m</span></div>`;
+  if (!d) { el.innerHTML = head + '<div class="text-[11px] text-[#57534E]">⏳ İdmanlar yükleniyor…</div>'; return; }
+  if (d.failed) { el.innerHTML = head + '<div class="text-[11px] text-[#7A1C1C]">TJK idman sayfası alınamadı; koşuyu yeniden açınca tekrar denenir.</div>'; return; }
+  const rows = idmanRanking(race);
+  let rank = 0;
+  const best = rows.find(x => x.idm && x.idm.son_400 != null) || rows.find(x => x.idm);
+  const bestHTML = best ? `
+    <div onclick="openHorseModal(${best.h.no})" class="cursor-pointer flex items-center gap-2 mb-2 px-2.5 py-2 rounded-lg bg-[#0F291E] text-[#F9F6F0]">
+      <span class="text-lg">🏆</span>
+      <div class="min-w-0 flex-1">
+        <div class="text-[9px] uppercase font-extrabold text-[#E6C762]">En iyi idman derecesini yapan</div>
+        <div class="font-extrabold text-[13px] truncate">#${best.h.no} ${best.h.name}</div>
+        <div class="text-[10px] text-[#F9F6F0]/85">${best.idm.tur || ''} ${best.idm.longest ? `${best.idm.longest.dist}m ${best.idm.longest.time}` : ''}${best.idm.galop_durumu ? ' • ' + best.idm.galop_durumu.toLocaleLowerCase('tr-TR') : ''}${best.idm.days_before != null ? ` • ${best.idm.days_before} gün önce` : ''}</div>
+      </div>
+      <div class="text-right flex-shrink-0">
+        <div class="text-[9px] uppercase font-bold text-[#E6C762]">Son 400</div>
+        <div class="mono font-extrabold text-lg">${best.idm.son_400 != null ? best.idm.son_400.toFixed(2) : '—'}</div>
+      </div>
+    </div>` : '';
+  el.innerHTML = head + bestHTML + `
+    <div class="overflow-x-auto -mx-1"><table class="w-full text-[11px] whitespace-nowrap">
+      <thead><tr class="text-[9px] uppercase text-[#8C5A3C] font-extrabold border-b border-[#D8D2C5]">
+        <th class="text-left pb-1 px-1">Sıra</th><th class="text-left pb-1 px-1">At</th><th class="text-right pb-1 px-1">Son 400</th>
+        <th class="text-left pb-1 px-1">Tür / derece</th><th class="text-left pb-1 px-1">Durum</th><th class="text-right pb-1 px-1">Tarih</th>
+      </tr></thead>
+      <tbody class="divide-y divide-[#E8E3D8]">
+        ${rows.map(({ h, idm }) => {
+          if (!idm) return `<tr onclick="openHorseModal(${h.no})" class="cursor-pointer text-[#A8A29E]"><td class="py-1 px-1">—</td><td class="py-1 px-1 font-bold">#${h.no} ${h.name}</td><td colspan="4" class="py-1 px-1">kayıtlı idmanı yok</td></tr>`;
+          rank += 1;
+          const old = idm.days_before != null && idm.days_before > 21;
+          const longest = idm.longest ? `${idm.longest.dist}m ${idm.longest.time}` : '';
+          return `<tr onclick="openHorseModal(${h.no})" class="cursor-pointer ${old ? 'opacity-60' : ''}">
+            <td class="py-1 px-1 mono font-extrabold ${rank === 1 ? 'text-[#7A1C1C]' : 'text-[#0F291E]'}">${rank}.</td>
+            <td class="py-1 px-1 font-bold text-[#18181B]">#${h.no} ${h.name}</td>
+            <td class="py-1 px-1 mono text-right font-extrabold ${rank === 1 ? 'text-[#7A1C1C]' : 'text-[#18181B]'}">${idm.son_400 != null ? idm.son_400.toFixed(2) : `<span class="text-[9px] font-normal text-[#57534E]" title="Son 400 yok: 200 m başına ortalama">~${idm.pace_200}/200</span>`}</td>
+            <td class="py-1 px-1"><span class="font-bold text-[#8C5A3C]">${idm.tur || ''}</span> <span class="mono text-[10px] text-[#57534E]">${longest}</span></td>
+            <td class="py-1 px-1">${idmanDurumBadge(idm.galop_durumu)}</td>
+            <td class="py-1 px-1 mono text-right text-[10px] text-[#57534E]">${idm.days_before != null ? idm.days_before + ' gün önce' : (idm.tarih || '')}</td>
+          </tr>`;
+        }).join('')}
+      </tbody></table></div>
+    <div class="text-[9px] text-[#78716C] mt-1">Sıra: son 400 m derecesi (küçük = hızlı); eşit derecede daha rahat koşan, sonra daha yeni idman önde (aynı dereceyi "çok rahat" koşmak "çalışarak" koşmaktan değerlidir). 21 günden eski idmanlar soluk gösterilir. Ata dokununca ayrıntı açılır.</div>`;
 }
 
 function idmanSplitsText(row) {
