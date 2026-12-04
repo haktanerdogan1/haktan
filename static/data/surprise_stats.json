@@ -1,302 +1,302 @@
 {
- "generated_at": "03/12/2026 02:23",
+ "generated_at": "04/12/2026 05:33",
  "period": {
   "from": "20/09/2026",
-  "to": "02/12/2026",
-  "test_from": "08/11/2026",
-  "days": 74
+  "to": "03/12/2026",
+  "test_from": "09/11/2026",
+  "days": 75
  },
  "counts": {
-  "runners": 13240,
-  "races": 1286,
-  "overlooked": 9391
+  "runners": 13400,
+  "races": 1303,
+  "overlooked": 9503
  },
  "baseline": {
   "all_runners": {
-   "n": 13240,
-   "wins": 1282,
+   "n": 13400,
+   "wins": 1299,
    "win_pct": 9.7,
    "avg_win_ganyan": 6.42,
    "roi_pct": -37.8
   },
   "overlooked": {
-   "n": 9391,
-   "wins": 448,
+   "n": 9503,
+   "wins": 454,
    "win_pct": 4.8,
-   "avg_win_ganyan": 12.13,
-   "roi_pct": -42.1
+   "avg_win_ganyan": 12.15,
+   "roi_pct": -42.0
   },
   "overlooked_train": {
-   "n": 6431,
-   "wins": 296,
+   "n": 6547,
+   "wins": 300,
    "win_pct": 4.6,
-   "avg_win_ganyan": 12.43,
-   "roi_pct": -42.8
+   "avg_win_ganyan": 12.41,
+   "roi_pct": -43.1
   },
   "overlooked_test": {
-   "n": 2960,
-   "wins": 152,
-   "win_pct": 5.1,
-   "avg_win_ganyan": 11.55,
-   "roi_pct": -40.7
+   "n": 2956,
+   "wins": 154,
+   "win_pct": 5.2,
+   "avg_win_ganyan": 11.64,
+   "roi_pct": -39.4
   }
  },
  "signals": {
   "model_value": {
    "label": "Model şansı halkın 1,5 katı",
    "all": {
-    "n": 2821,
-    "wins": 116,
+    "n": 2859,
+    "wins": 118,
     "win_pct": 4.1,
-    "avg_win_ganyan": 13.17,
-    "roi_pct": -45.8
+    "avg_win_ganyan": 13.02,
+    "roi_pct": -46.3
    },
    "train": {
-    "n": 1945,
+    "n": 1986,
     "wins": 80,
-    "win_pct": 4.1,
+    "win_pct": 4.0,
     "avg_win_ganyan": 13.18,
-    "roi_pct": -45.8
+    "roi_pct": -46.9
    },
    "test": {
-    "n": 876,
-    "wins": 36,
-    "win_pct": 4.1,
-    "avg_win_ganyan": 13.15,
-    "roi_pct": -46.0
+    "n": 873,
+    "wins": 38,
+    "win_pct": 4.4,
+    "avg_win_ganyan": 12.68,
+    "roi_pct": -44.8
    }
   },
   "hp_light": {
    "label": "Puanına göre 2 kg+ hafif",
    "all": {
-    "n": 176,
+    "n": 179,
     "wins": 7,
-    "win_pct": 4.0,
+    "win_pct": 3.9,
     "avg_win_ganyan": 11.93,
-    "roi_pct": -52.6
+    "roi_pct": -53.4
    },
    "train": {
-    "n": 127,
+    "n": 129,
     "wins": 5,
     "win_pct": 3.9,
     "avg_win_ganyan": 10.96,
-    "roi_pct": -56.9
+    "roi_pct": -57.5
    },
    "test": {
-    "n": 49,
+    "n": 50,
     "wins": 2,
-    "win_pct": 4.1,
+    "win_pct": 4.0,
     "avg_win_ganyan": 14.35,
-    "roi_pct": -41.4
+    "roi_pct": -42.6
    }
   },
   "apprentice": {
    "label": "Apranti jokey",
    "all": {
-    "n": 2890,
-    "wins": 94,
+    "n": 2934,
+    "wins": 96,
     "win_pct": 3.3,
-    "avg_win_ganyan": 15.56,
-    "roi_pct": -49.4
+    "avg_win_ganyan": 15.63,
+    "roi_pct": -48.9
    },
    "train": {
-    "n": 2014,
-    "wins": 63,
-    "win_pct": 3.1,
-    "avg_win_ganyan": 16.57,
-    "roi_pct": -48.2
+    "n": 2047,
+    "wins": 65,
+    "win_pct": 3.2,
+    "avg_win_ganyan": 16.29,
+    "roi_pct": -48.3
    },
    "test": {
-    "n": 876,
+    "n": 887,
     "wins": 31,
     "win_pct": 3.5,
-    "avg_win_ganyan": 13.51,
-    "roi_pct": -52.2
+    "avg_win_ganyan": 14.25,
+    "roi_pct": -50.2
    }
   },
   "class_drop": {
    "label": "Sınıf düşüşü (son koşusu daha zor)",
    "all": {
-    "n": 1569,
-    "wins": 77,
+    "n": 1591,
+    "wins": 78,
     "win_pct": 4.9,
-    "avg_win_ganyan": 11.16,
-    "roi_pct": -45.2
+    "avg_win_ganyan": 11.1,
+    "roi_pct": -45.6
    },
    "train": {
-    "n": 1049,
-    "wins": 53,
-    "win_pct": 5.1,
-    "avg_win_ganyan": 11.64,
-    "roi_pct": -41.2
+    "n": 1070,
+    "wins": 54,
+    "win_pct": 5.0,
+    "avg_win_ganyan": 11.74,
+    "roi_pct": -40.8
    },
    "test": {
-    "n": 520,
+    "n": 521,
     "wins": 24,
     "win_pct": 4.6,
-    "avg_win_ganyan": 10.11,
-    "roi_pct": -53.3
+    "avg_win_ganyan": 9.66,
+    "roi_pct": -55.5
    }
   },
   "surface_fit": {
    "label": "Bugünkü pistte İlk 3 ≥ %40 (3+ koşu)",
    "all": {
-    "n": 2472,
+    "n": 2493,
     "wins": 152,
     "win_pct": 6.1,
     "avg_win_ganyan": 11.48,
-    "roi_pct": -29.4
+    "roi_pct": -30.0
    },
    "train": {
-    "n": 1722,
+    "n": 1745,
     "wins": 97,
     "win_pct": 5.6,
     "avg_win_ganyan": 11.77,
-    "roi_pct": -33.7
+    "roi_pct": -34.6
    },
    "test": {
-    "n": 750,
+    "n": 748,
     "wins": 55,
-    "win_pct": 7.3,
+    "win_pct": 7.4,
     "avg_win_ganyan": 10.97,
-    "roi_pct": -19.6
+    "roi_pct": -19.4
    }
   },
   "distance_fit": {
    "label": "Bu mesafe grubunda İlk 3 ≥ %40 (3+ koşu)",
    "all": {
-    "n": 2274,
-    "wins": 140,
+    "n": 2297,
+    "wins": 142,
     "win_pct": 6.2,
-    "avg_win_ganyan": 10.7,
-    "roi_pct": -34.1
+    "avg_win_ganyan": 10.73,
+    "roi_pct": -33.6
    },
    "train": {
-    "n": 1584,
-    "wins": 90,
+    "n": 1618,
+    "wins": 92,
     "win_pct": 5.7,
-    "avg_win_ganyan": 10.85,
-    "roi_pct": -38.3
+    "avg_win_ganyan": 10.83,
+    "roi_pct": -38.4
    },
    "test": {
-    "n": 690,
+    "n": 679,
     "wins": 50,
-    "win_pct": 7.2,
-    "avg_win_ganyan": 10.44,
-    "roi_pct": -24.4
+    "win_pct": 7.4,
+    "avg_win_ganyan": 10.55,
+    "roi_pct": -22.3
    }
   },
   "season_fit": {
    "label": "Bu mevsimde İlk 3 diğerlerinden 15+ puan iyi",
    "all": {
-    "n": 1193,
+    "n": 1215,
     "wins": 67,
-    "win_pct": 5.6,
+    "win_pct": 5.5,
     "avg_win_ganyan": 10.76,
-    "roi_pct": -39.6
+    "roi_pct": -40.7
    },
    "train": {
-    "n": 810,
-    "wins": 44,
+    "n": 828,
+    "wins": 45,
     "win_pct": 5.4,
-    "avg_win_ganyan": 10.7,
-    "roi_pct": -41.9
+    "avg_win_ganyan": 10.64,
+    "roi_pct": -42.2
    },
    "test": {
-    "n": 383,
-    "wins": 23,
-    "win_pct": 6.0,
-    "avg_win_ganyan": 10.87,
-    "roi_pct": -34.7
+    "n": 387,
+    "wins": 22,
+    "win_pct": 5.7,
+    "avg_win_ganyan": 11.02,
+    "roi_pct": -37.4
    }
   },
   "recent_top3": {
    "label": "Son koşusunda ilk 3",
    "all": {
-    "n": 1603,
-    "wins": 98,
-    "win_pct": 6.1,
-    "avg_win_ganyan": 9.89,
+    "n": 1618,
+    "wins": 100,
+    "win_pct": 6.2,
+    "avg_win_ganyan": 9.79,
     "roi_pct": -39.5
    },
    "train": {
-    "n": 1102,
-    "wins": 61,
+    "n": 1125,
+    "wins": 62,
     "win_pct": 5.5,
-    "avg_win_ganyan": 10.02,
-    "roi_pct": -44.5
+    "avg_win_ganyan": 9.98,
+    "roi_pct": -45.0
    },
    "test": {
-    "n": 501,
-    "wins": 37,
-    "win_pct": 7.4,
-    "avg_win_ganyan": 9.68,
-    "roi_pct": -28.5
+    "n": 493,
+    "wins": 38,
+    "win_pct": 7.7,
+    "avg_win_ganyan": 9.47,
+    "roi_pct": -27.0
    }
   },
   "improving": {
    "label": "Form grafiği yükselişte",
    "all": {
-    "n": 1978,
-    "wins": 121,
+    "n": 2004,
+    "wins": 123,
     "win_pct": 6.1,
-    "avg_win_ganyan": 11.49,
-    "roi_pct": -29.7
+    "avg_win_ganyan": 11.38,
+    "roi_pct": -30.2
    },
    "train": {
-    "n": 1328,
+    "n": 1347,
     "wins": 82,
-    "win_pct": 6.2,
+    "win_pct": 6.1,
     "avg_win_ganyan": 11.27,
-    "roi_pct": -30.4
+    "roi_pct": -31.4
    },
    "test": {
-    "n": 650,
-    "wins": 39,
-    "win_pct": 6.0,
-    "avg_win_ganyan": 11.95,
-    "roi_pct": -28.3
+    "n": 657,
+    "wins": 41,
+    "win_pct": 6.2,
+    "avg_win_ganyan": 11.59,
+    "roi_pct": -27.7
    }
   },
   "lone_speed": {
    "label": "Koşunun tek kaçağı",
    "all": {
-    "n": 161,
+    "n": 164,
     "wins": 9,
-    "win_pct": 5.6,
+    "win_pct": 5.5,
     "avg_win_ganyan": 11.57,
-    "roi_pct": -35.3
+    "roi_pct": -36.5
    },
    "train": {
-    "n": 117,
+    "n": 119,
     "wins": 7,
-    "win_pct": 6.0,
+    "win_pct": 5.9,
     "avg_win_ganyan": 10.57,
-    "roi_pct": -36.8
+    "roi_pct": -37.8
    },
    "test": {
-    "n": 44,
+    "n": 45,
     "wins": 2,
-    "win_pct": 4.5,
+    "win_pct": 4.4,
     "avg_win_ganyan": 15.07,
-    "roi_pct": -31.5
+    "roi_pct": -33.0
    }
   },
   "first_blinkers": {
    "label": "İlk kez kapalı gözlük (KG)",
    "all": {
-    "n": 120,
+    "n": 122,
     "wins": 2,
-    "win_pct": 1.7,
+    "win_pct": 1.6,
     "avg_win_ganyan": 12.07,
-    "roi_pct": -79.9
+    "roi_pct": -80.2
    },
    "train": {
-    "n": 83,
+    "n": 85,
     "wins": 1,
     "win_pct": 1.2,
     "avg_win_ganyan": 18.05,
-    "roi_pct": -78.3
+    "roi_pct": -78.8
    },
    "test": {
     "n": 37,
@@ -309,276 +309,276 @@
   "fresh": {
    "label": "Dinlenmiş (14–45 gün)",
    "all": {
-    "n": 4704,
-    "wins": 238,
+    "n": 4755,
+    "wins": 242,
     "win_pct": 5.1,
-    "avg_win_ganyan": 11.97,
+    "avg_win_ganyan": 11.88,
     "roi_pct": -39.5
    },
    "train": {
-    "n": 3198,
-    "wins": 154,
+    "n": 3245,
+    "wins": 155,
     "win_pct": 4.8,
-    "avg_win_ganyan": 12.45,
-    "roi_pct": -40.1
+    "avg_win_ganyan": 12.42,
+    "roi_pct": -40.7
    },
    "test": {
-    "n": 1506,
-    "wins": 84,
-    "win_pct": 5.6,
-    "avg_win_ganyan": 11.09,
-    "roi_pct": -38.2
+    "n": 1510,
+    "wins": 87,
+    "win_pct": 5.8,
+    "avg_win_ganyan": 10.94,
+    "roi_pct": -37.0
    }
   },
   "long_layoff": {
    "label": "Uzun ara (120+ gün)",
    "all": {
-    "n": 307,
+    "n": 310,
     "wins": 5,
     "win_pct": 1.6,
     "avg_win_ganyan": 21.02,
-    "roi_pct": -65.8
+    "roi_pct": -66.1
    },
    "train": {
-    "n": 202,
+    "n": 206,
     "wins": 4,
-    "win_pct": 2.0,
+    "win_pct": 1.9,
     "avg_win_ganyan": 22.97,
-    "roi_pct": -54.5
+    "roi_pct": -55.4
    },
    "test": {
-    "n": 105,
+    "n": 104,
     "wins": 1,
     "win_pct": 1.0,
     "avg_win_ganyan": 13.2,
-    "roi_pct": -87.4
+    "roi_pct": -87.3
    }
   },
   "season_weak": {
    "label": "Bu mevsimde zayıf",
    "all": {
-    "n": 1186,
-    "wins": 55,
-    "win_pct": 4.6,
-    "avg_win_ganyan": 12.35,
-    "roi_pct": -42.7
+    "n": 1193,
+    "wins": 56,
+    "win_pct": 4.7,
+    "avg_win_ganyan": 12.24,
+    "roi_pct": -42.6
    },
    "train": {
-    "n": 757,
-    "wins": 34,
-    "win_pct": 4.5,
+    "n": 769,
+    "wins": 35,
+    "win_pct": 4.6,
     "avg_win_ganyan": 12.3,
-    "roi_pct": -44.7
+    "roi_pct": -44.0
    },
    "test": {
-    "n": 429,
+    "n": 424,
     "wins": 21,
-    "win_pct": 4.9,
-    "avg_win_ganyan": 12.42,
-    "roi_pct": -39.2
+    "win_pct": 5.0,
+    "avg_win_ganyan": 12.13,
+    "roi_pct": -39.9
    }
   }
  },
  "weights": {
-  "model_value": -0.31,
-  "hp_light": -0.35,
-  "apprentice": -0.95,
-  "class_drop": 0.29,
-  "surface_fit": 0.66,
-  "distance_fit": 0.69,
-  "season_fit": 0.52,
-  "recent_top3": 0.59,
-  "improving": 1.0,
-  "lone_speed": 0.72,
+  "model_value": -0.37,
+  "hp_light": -0.38,
+  "apprentice": -0.92,
+  "class_drop": 0.28,
+  "surface_fit": 0.61,
+  "distance_fit": 0.7,
+  "season_fit": 0.53,
+  "recent_top3": 0.58,
+  "improving": 0.95,
+  "lone_speed": 0.67,
   "first_blinkers": -1.5,
-  "fresh": 0.14,
-  "long_layoff": -1.49,
-  "season_weak": -0.07
+  "fresh": 0.11,
+  "long_layoff": -1.5,
+  "season_weak": -0.03
  },
  "thresholds": [
   {
    "threshold": 0.5,
    "train": {
-    "n": 2655,
-    "wins": 166,
+    "n": 2645,
+    "wins": 167,
     "win_pct": 6.3,
-    "avg_win_ganyan": 10.91,
-    "roi_pct": -31.8
+    "avg_win_ganyan": 10.9,
+    "roi_pct": -31.2
    },
    "test": {
-    "n": 1225,
-    "wins": 88,
-    "win_pct": 7.2,
-    "avg_win_ganyan": 10.68,
-    "roi_pct": -23.3
+    "n": 1202,
+    "wins": 89,
+    "win_pct": 7.4,
+    "avg_win_ganyan": 10.66,
+    "roi_pct": -21.1
    }
   },
   {
    "threshold": 1.0,
    "train": {
-    "n": 1860,
-    "wins": 125,
-    "win_pct": 6.7,
-    "avg_win_ganyan": 10.97,
-    "roi_pct": -26.3
+    "n": 1691,
+    "wins": 119,
+    "win_pct": 7.0,
+    "avg_win_ganyan": 10.92,
+    "roi_pct": -23.2
    },
    "test": {
-    "n": 834,
-    "wins": 63,
-    "win_pct": 7.6,
-    "avg_win_ganyan": 10.52,
-    "roi_pct": -20.6
+    "n": 748,
+    "wins": 64,
+    "win_pct": 8.6,
+    "avg_win_ganyan": 10.14,
+    "roi_pct": -13.2
    }
   },
   {
    "threshold": 1.5,
    "train": {
-    "n": 942,
-    "wins": 67,
-    "win_pct": 7.1,
-    "avg_win_ganyan": 10.38,
-    "roi_pct": -26.2
+    "n": 914,
+    "wins": 64,
+    "win_pct": 7.0,
+    "avg_win_ganyan": 10.36,
+    "roi_pct": -27.4
    },
    "test": {
-    "n": 419,
+    "n": 401,
     "wins": 32,
-    "win_pct": 7.6,
-    "avg_win_ganyan": 10.04,
-    "roi_pct": -23.3
+    "win_pct": 8.0,
+    "avg_win_ganyan": 9.96,
+    "roi_pct": -20.5
    }
   },
   {
    "threshold": 2.0,
    "train": {
-    "n": 488,
-    "wins": 33,
-    "win_pct": 6.8,
-    "avg_win_ganyan": 9.18,
-    "roi_pct": -37.9
+    "n": 450,
+    "wins": 31,
+    "win_pct": 6.9,
+    "avg_win_ganyan": 8.88,
+    "roi_pct": -38.8
    },
    "test": {
-    "n": 219,
-    "wins": 18,
-    "win_pct": 8.2,
-    "avg_win_ganyan": 10.43,
-    "roi_pct": -14.3
+    "n": 197,
+    "wins": 19,
+    "win_pct": 9.6,
+    "avg_win_ganyan": 10.2,
+    "roi_pct": -1.6
    }
   },
   {
    "threshold": 2.5,
    "train": {
-    "n": 194,
+    "n": 183,
     "wins": 12,
-    "win_pct": 6.2,
+    "win_pct": 6.6,
     "avg_win_ganyan": 8.88,
-    "roi_pct": -45.1
+    "roi_pct": -41.7
    },
    "test": {
-    "n": 81,
-    "wins": 6,
-    "win_pct": 7.4,
-    "avg_win_ganyan": 8.57,
-    "roi_pct": -36.5
+    "n": 71,
+    "wins": 7,
+    "win_pct": 9.9,
+    "avg_win_ganyan": 8.21,
+    "roi_pct": -19.0
    }
   },
   {
    "threshold": 3.0,
    "train": {
-    "n": 86,
-    "wins": 3,
-    "win_pct": 3.5,
-    "avg_win_ganyan": 4.38,
-    "roi_pct": -84.7
+    "n": 50,
+    "wins": 1,
+    "win_pct": 2.0,
+    "avg_win_ganyan": 4.0,
+    "roi_pct": -92.0
    },
    "test": {
-    "n": 35,
-    "wins": 2,
-    "win_pct": 5.7,
-    "avg_win_ganyan": 8.43,
-    "roi_pct": -51.9
+    "n": 16,
+    "wins": 0,
+    "win_pct": 0.0,
+    "avg_win_ganyan": null,
+    "roi_pct": -100.0
    }
   }
  ],
  "calibration": [
   {
    "bucket": "%0–5",
-   "n": 6349,
+   "n": 6409,
    "model_avg": 1.8,
    "actual": 4.1
   },
   {
    "bucket": "%5–10",
-   "n": 2510,
+   "n": 2547,
    "model_avg": 7.2,
    "actual": 9.1
   },
   {
    "bucket": "%10–20",
-   "n": 2424,
+   "n": 2460,
    "model_avg": 14.3,
    "actual": 13.9
   },
   {
    "bucket": "%20–35",
-   "n": 1301,
+   "n": 1321,
    "model_avg": 26.0,
-   "actual": 20.8
+   "actual": 20.9
   },
   {
    "bucket": "%35–100",
-   "n": 656,
+   "n": 663,
    "model_avg": 47.1,
-   "actual": 28.5
+   "actual": 28.4
   }
  ],
- "recommended_threshold": 1.5,
+ "recommended_threshold": 1.0,
  "market": {
   "model_weight": 0.0,
   "agf_weight": 0.9,
   "model_temperature": 0.6,
   "log_likelihood_test": {
-   "model_only": -2.1932,
-   "model_calibrated": -2.0822,
-   "agf_only": -1.9022,
-   "combined": -1.8975
+   "model_only": -2.1976,
+   "model_calibrated": -2.0842,
+   "agf_only": -1.9165,
+   "combined": -1.9105
   },
   "races_with_agf": {
-   "train": 868,
-   "test": 398
+   "train": 886,
+   "test": 397
   },
   "ev_rule": [
    {
     "threshold": 1.0,
     "train": {
-     "n": 409,
+     "n": 411,
      "wins": 37,
      "win_pct": 9.0,
      "avg_win_ganyan": 9.29,
-     "roi_pct": -15.9
+     "roi_pct": -16.3
     },
     "test": {
-     "n": 169,
+     "n": 175,
      "wins": 28,
-     "win_pct": 16.6,
+     "win_pct": 16.0,
      "avg_win_ganyan": 8.53,
-     "roi_pct": 41.3
+     "roi_pct": 36.5
     }
    },
    {
     "threshold": 1.1,
     "train": {
-     "n": 215,
+     "n": 217,
      "wins": 20,
-     "win_pct": 9.3,
+     "win_pct": 9.2,
      "avg_win_ganyan": 11.02,
-     "roi_pct": 2.5
+     "roi_pct": 1.5
     },
     "test": {
-     "n": 87,
+     "n": 90,
      "wins": 16,
-     "win_pct": 18.4,
+     "win_pct": 17.8,
      "avg_win_ganyan": 8.63,
-     "roi_pct": 58.8
+     "roi_pct": 53.5
     }
    },
    {
@@ -591,11 +591,11 @@
      "roi_pct": 28.9
     },
     "test": {
-     "n": 43,
+     "n": 48,
      "wins": 6,
-     "win_pct": 14.0,
+     "win_pct": 12.5,
      "avg_win_ganyan": 11.87,
-     "roi_pct": 65.6
+     "roi_pct": 48.3
     }
    },
    {
@@ -608,11 +608,11 @@
      "roi_pct": 66.9
     },
     "test": {
-     "n": 20,
+     "n": 22,
      "wins": 3,
-     "win_pct": 15.0,
+     "win_pct": 13.6,
      "avg_win_ganyan": 10.58,
-     "roi_pct": 58.8
+     "roi_pct": 44.3
     }
    },
    {
@@ -648,7 +648,7 @@
     "fresh",
     "improving"
    ],
-   "score": 1.14
+   "score": 1.06
   },
   {
    "date": "24/11/2026",
@@ -660,7 +660,7 @@
    "signals": [
     "apprentice"
    ],
-   "score": -0.95
+   "score": -0.92
   },
   {
    "date": "11/10/2026",
@@ -699,7 +699,7 @@
     "apprentice",
     "model_value"
    ],
-   "score": -1.26
+   "score": -1.29
   },
   {
    "date": "30/09/2026",
@@ -712,7 +712,7 @@
     "class_drop",
     "fresh"
    ],
-   "score": 0.43
+   "score": 0.39
   },
   {
    "date": "03/10/2026",
@@ -729,7 +729,7 @@
     "season_weak",
     "surface_fit"
    ],
-   "score": 1.7
+   "score": 1.6
   },
   {
    "date": "22/09/2026",
@@ -751,7 +751,7 @@
    "signals": [
     "model_value"
    ],
-   "score": -0.31
+   "score": -0.37
   },
   {
    "date": "22/09/2026",
@@ -768,7 +768,7 @@
     "improving",
     "surface_fit"
    ],
-   "score": 1.83
+   "score": 1.73
   },
   {
    "date": "05/10/2026",
@@ -780,7 +780,7 @@
    "signals": [
     "fresh"
    ],
-   "score": 0.14
+   "score": 0.11
   },
   {
    "date": "29/11/2026",
@@ -796,7 +796,7 @@
     "season_weak",
     "surface_fit"
    ],
-   "score": 1.11
+   "score": 1.02
   },
   {
    "date": "06/11/2026",
@@ -808,7 +808,7 @@
    "signals": [
     "fresh"
    ],
-   "score": 0.14
+   "score": 0.11
   },
   {
    "date": "16/11/2026",
@@ -820,7 +820,19 @@
    "signals": [
     "fresh"
    ],
-   "score": 0.14
+   "score": 0.11
+  },
+  {
+   "date": "03/12/2026",
+   "city": "Antalya",
+   "race_no": 1,
+   "name": "ÜNYE BEYİ",
+   "ganyan": 32.3,
+   "agf_rank": 9,
+   "signals": [
+    "apprentice"
+   ],
+   "score": -0.92
   },
   {
    "date": "11/10/2026",
@@ -833,7 +845,7 @@
     "model_value",
     "season_weak"
    ],
-   "score": -0.38
+   "score": -0.4
   },
   {
    "date": "21/10/2026",
@@ -849,7 +861,7 @@
     "long_layoff",
     "season_fit"
    ],
-   "score": -1.58
+   "score": -1.57
   },
   {
    "date": "06/11/2026",
@@ -862,7 +874,7 @@
     "apprentice",
     "surface_fit"
    ],
-   "score": -0.29
+   "score": -0.31
   },
   {
    "date": "09/11/2026",
@@ -875,7 +887,7 @@
     "apprentice",
     "improving"
    ],
-   "score": 0.05
+   "score": 0.03
   },
   {
    "date": "25/10/2026",
@@ -888,7 +900,7 @@
     "apprentice",
     "model_value"
    ],
-   "score": -1.26
+   "score": -1.29
   },
   {
    "date": "27/09/2026",
@@ -903,7 +915,7 @@
     "long_layoff",
     "model_value"
    ],
-   "score": -2.46
+   "score": -2.51
   },
   {
    "date": "25/09/2026",
@@ -916,7 +928,7 @@
     "fresh",
     "improving"
    ],
-   "score": 1.14
+   "score": 1.06
   },
   {
    "date": "24/09/2026",
@@ -929,7 +941,7 @@
     "model_value",
     "surface_fit"
    ],
-   "score": 0.35
+   "score": 0.24
   },
   {
    "date": "29/10/2026",
@@ -942,7 +954,7 @@
     "distance_fit",
     "surface_fit"
    ],
-   "score": 1.35
+   "score": 1.31
   },
   {
    "date": "22/09/2026",
@@ -958,19 +970,6 @@
     "surface_fit"
    ],
    "score": 0.92
-  },
-  {
-   "date": "30/11/2026",
-   "city": "Şanlıurfa",
-   "race_no": 1,
-   "name": "VARTUHİM",
-   "ganyan": 27.3,
-   "agf_rank": 8,
-   "signals": [
-    "improving",
-    "model_value"
-   ],
-   "score": 0.69
   }
  ],
  "labels": {
