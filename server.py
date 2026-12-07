@@ -195,23 +195,35 @@ def _tjk_cat(url):
     return "cdn" if "medya-cdn" in url else "query" if "/Query/" in url else "info"
 
 
+BACKGROUND_QUERY_INTERVAL = 2.0   # kimse kullanmıyorken (ön hazırlık) sorgu sayfaları: dakikada en fazla 30
+
+
 def _tjk_slot(max_wait, cat="query"):
-    """Sıradaki istek zamanını ayırır ve o ana kadar bekler. max_wait aşılacaksa TJKBusy."""
+    """Sıradaki istek zamanını ayırır ve o ana kadar bekler. max_wait aşılacaksa TJKBusy.
+    Beklerken TJK sınır koyduysa (bekleme süresi başladıysa) yeniden sıraya girer: bekleyenler aynı anda gitmez."""
     r = TJK_RATES[cat]
-    with TJK_RATE_LOCK:
-        now = time.time()
-        start = max(now, r["next_at"], r["cooldown_until"])
-        if start - now > max_wait:
-            raise TJKBusy(f"TJK yoğun: {int(start - now)} sn sonra yeniden denenecek")
-        r["next_at"] = start + r["interval"]
-    if start > now:
-        time.sleep(start - now)
+    t0 = time.time()
+    while True:
+        with TJK_RATE_LOCK:
+            now = time.time()
+            start = max(now, r["next_at"], r["cooldown_until"])
+            if start - t0 > max_wait:
+                raise TJKBusy(f"TJK yoğun: {int(start - now)} sn sonra yeniden denenecek")
+            step = r["interval"]
+            if cat == "query" and USER_REQUESTS == 0:
+                step = max(step, BACKGROUND_QUERY_INTERVAL)
+            r["next_at"] = start + step
+            cooldown_at_reserve = r["cooldown_until"]
+        if start > now:
+            time.sleep(start - now)
+        if r["cooldown_until"] <= cooldown_at_reserve:  # beklerken yeni sınır gelmediyse git
+            return
 
 
 def _tjk_429(cat="query"):
     r = TJK_RATES[cat]
     with TJK_RATE_LOCK:
-        r["strikes"] = min(r["strikes"] + 1, 5)
+        r["strikes"] = min(r["strikes"] + 1, 6)
         r["count_429"] += 1
         r["interval"] = min(TJK_MAX_INTERVAL, r["interval"] * 2)
         r["cooldown_until"] = max(r["cooldown_until"], time.time() + 15 * (2 ** (r["strikes"] - 1)))
@@ -3059,11 +3071,11 @@ def warm_once(days=2):
                 continue
             for r in prog["races"]:
                 # TJK yükü: yarın için yalnız form tablosu; ağır işler (simülasyon, antrenör, aile) bugün için
+                # Antrenör (antrenör başına 4 sorgu) ve aile ilk koşuları (arama sorguları) ön hazırlıkta yok:
+                # TJK sorgu sayfalarını sınırlıyor; bunlar açıldıklarında çekilir
                 jobs = [("form tablosu", race_maiden)]
                 if i == 0:
-                    jobs += [("antrenör", race_trainers), ("simülasyon", race_simulation)]
-                    if MD.is_maiden_race(r):
-                        jobs += [("aile", race_family)]
+                    jobs += [("simülasyon", race_simulation)]
                 for label, fn in jobs:
                     _wait_for_users()
                     WARM_STATE["step"] = f"{date_str} {c['name']} {r['race_no']}. koşu {label}"
