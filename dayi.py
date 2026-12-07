@@ -146,7 +146,7 @@ def city_report_async(date_str, city_id):
                 city_report(date_str, city_id)
             finally:
                 PROGRESS.pop(key, None)
-        threading.Thread(target=work, daemon=True).start()
+        threading.Thread(target=work, name="dayi", daemon=True).start()
     return {"pending": True, "progress": PROGRESS.get(key, "başlıyor")}
 
 

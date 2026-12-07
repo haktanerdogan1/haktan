@@ -91,10 +91,11 @@ class StaleProgramTests(unittest.TestCase):
     def test_stale_program_served_and_refreshed(self):
         import time as _t
         S = MD.S
-        key = "prog_01/01/2030_99_1"
-        old = {"date": "01/01/2030", "races": [], "v": "eski"}
+        today = S.tr_now().strftime("%d/%m/%Y")
+        key = f"prog_{today}_99_1"
+        old = {"date": today, "races": [], "v": "eski"}
         with S.CACHE_LOCK:
-            S.CACHE[key] = (_t.time() - S.TTL_PROGRAM - 10, old)
+            S.CACHE[key] = (_t.time() - S.TTL_PROGRAM_TODAY - 10, old)  # süresi dolmuş, 4 dk sınırının içinde
         calls = []
 
         def fake_fetch(date_str, city_id=None, **kw):
@@ -103,13 +104,13 @@ class StaleProgramTests(unittest.TestCase):
             return {"v": "yeni"}
 
         with mock.patch.object(S, "fetch_city_program", fake_fetch):
-            self.assertEqual(S.stale_program("01/01/2030", "99")["v"], "eski")
+            self.assertEqual(S.stale_program(today, "99")["v"], "eski")
             for _ in range(50):
                 if calls and not S.PROG_REFRESHING:
                     break
                 _t.sleep(0.02)
             self.assertEqual(calls, ["99"])
-            self.assertIsNone(S.stale_program("01/01/2030", "99"))  # artık taze
+            self.assertIsNone(S.stale_program(today, "99"))  # artık taze
         with S.CACHE_LOCK:
             S.CACHE.pop(key, None)
 

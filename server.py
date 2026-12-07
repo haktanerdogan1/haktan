@@ -49,7 +49,12 @@ CACHE = {}
 CACHE_LOCK = threading.Lock()
 # Önbellek süreleri (saniye): AGF gün içinde değiştiği için bülten kısa tutulur
 TTL_CITIES = 600
-TTL_PROGRAM = 300
+TTL_PROGRAM = 300          # geçmiş / gelecek günler
+TTL_PROGRAM_TODAY = 120    # bugün: AGF ve ganyan sürekli değişir
+
+
+def program_ttl(date_str):
+    return TTL_PROGRAM_TODAY if date_str == tr_now().strftime("%d/%m/%Y") else TTL_PROGRAM
 TTL_HISTORY = 6 * 3600
 
 
@@ -172,20 +177,78 @@ TJK_SEMAPHORE = threading.BoundedSemaphore(6)
 TRANSIENT_HTTP = {404, 429, 500, 502, 503, 504}
 
 
-def fetch_url(url, encoding="utf-8", timeout=20, retries=2):
+# TJK'ya hız sınırı: istekler arası en az bu kadar beklenir; TJK 429 (çok fazla istek) dönerse
+# bütün istekler bir süre durur ve aralık büyür, başarılı isteklerle yavaşça eski hızına döner.
+TJK_MIN_INTERVAL, TJK_MAX_INTERVAL = 0.25, 3.0
+# Sayfa türüne göre ayrı sınır: TJK istatistik sorgularını (Query) sınırladığında bülten (Info) ve CSV etkilenmesin
+TJK_RATES = {cat: {"interval": 0.35 if cat == "query" else TJK_MIN_INTERVAL, "next_at": 0.0, "cooldown_until": 0.0,
+                   "strikes": 0, "count_429": 0} for cat in ("query", "info", "cdn")}
+TJK_RATE = TJK_RATES["query"]  # geriye uyum (ön hazırlık bekleme kontrolü sorgu sınırına bakar)
+TJK_RATE_LOCK = threading.Lock()
+
+
+class TJKBusy(Exception):
+    """TJK bizi geçici olarak sınırladı (429)."""
+
+
+def _tjk_cat(url):
+    return "cdn" if "medya-cdn" in url else "query" if "/Query/" in url else "info"
+
+
+def _tjk_slot(max_wait, cat="query"):
+    """Sıradaki istek zamanını ayırır ve o ana kadar bekler. max_wait aşılacaksa TJKBusy."""
+    r = TJK_RATES[cat]
+    with TJK_RATE_LOCK:
+        now = time.time()
+        start = max(now, r["next_at"], r["cooldown_until"])
+        if start - now > max_wait:
+            raise TJKBusy(f"TJK yoğun: {int(start - now)} sn sonra yeniden denenecek")
+        r["next_at"] = start + r["interval"]
+    if start > now:
+        time.sleep(start - now)
+
+
+def _tjk_429(cat="query"):
+    r = TJK_RATES[cat]
+    with TJK_RATE_LOCK:
+        r["strikes"] = min(r["strikes"] + 1, 5)
+        r["count_429"] += 1
+        r["interval"] = min(TJK_MAX_INTERVAL, r["interval"] * 2)
+        r["cooldown_until"] = max(r["cooldown_until"], time.time() + 15 * (2 ** (r["strikes"] - 1)))
+
+
+def _tjk_ok(cat="query"):
+    r = TJK_RATES[cat]
+    with TJK_RATE_LOCK:
+        r["interval"] = max(0.35 if cat == "query" else TJK_MIN_INTERVAL, r["interval"] * 0.97)
+        if r["strikes"] and time.time() > r["cooldown_until"] + 120:
+            r["strikes"] -= 1
+
+
+def fetch_url(url, encoding="utf-8", timeout=20, retries=2, max_wait=None):
     """
     TJK'dan sayfa çeker. Zaman aşımı, bağlantı kopması ve yoğunlukta dönen sahte 404/5xx
     yanıtlarında artan beklemeyle yeniden dener (gerçekten olmayan sayfa da 3 denemeden sonra 404 verir).
+    Hız sınırına uyar; 429'da yeniden denemez, bekleme süresi başlatır (TJKBusy).
+    Kullanıcı isteğinde en fazla ~25 sn sırada beklenir; ön hazırlık (arka plan) daha uzun bekleyebilir.
     """
+    if max_wait is None:
+        max_wait = 300 if threading.current_thread().name.startswith(("warmer", "dayi")) else 25
+    cat = _tjk_cat(url)
     last_err = None
     for attempt in range(retries + 1):
+        _tjk_slot(max_wait, cat)
         try:
             with TJK_SEMAPHORE:
                 req = urllib.request.Request(url, headers=HEADERS)
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
                     raw = resp.read()
+            _tjk_ok(cat)
             return raw.decode(encoding, "ignore")
         except urllib.error.HTTPError as e:
+            if e.code in (429, 403) and cat == "query" or e.code == 429:
+                _tjk_429(cat)
+                raise TJKBusy("TJK kısa süreliğine istek sınırı uyguladı; birazdan yeniden denenecek") from e
             if e.code not in TRANSIENT_HTTP:
                 raise
             last_err = e
@@ -2801,11 +2864,13 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
         target_city = cities[0]
 
     cache_key = f"prog_{date_str}_{target_city['id']}_{int(bool(with_jockeys))}"
-    cached = cache_get(cache_key, TTL_PROGRAM)
+    ttl = program_ttl(date_str)
+    cached = cache_get(cache_key, ttl)
     if cached is not None:
         return cached
 
-    city_html = fetch_cached(target_city["url"], 240)
+    # İl sayfası güncel ganyanı taşır: bugün için kısa saklanır
+    city_html = fetch_cached(target_city["url"], 90 if ttl == TTL_PROGRAM_TODAY else 240)
     html_extras = extract_horse_extras_from_html(city_html)
     # Geçmiş günlerin arşivlenmesinde jokey istatistiği çekilmez (yüzlerce gereksiz TJK isteği;
     # 'bu yıl' istatistiği o günden sonraki koşuları da içerdiği için ölçümde kullanılamaz)
@@ -2835,6 +2900,7 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
     program_data["available_cities"] = cities
     program_data["source_csv_url"] = safe_csv_url
     program_data["fetched_at"] = tr_now().strftime("%H:%M:%S")
+    program_data["fetched_ts"] = int(time.time())
 
     program_data["jockeys_pending"] = not jockeys_ready
     if jockeys_ready:
@@ -2842,7 +2908,7 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
     else:
         # Jokey verisi arka planda tamamlanıyor: bülteni kısa süre (45 sn) sakla, sonra yeniden kur
         with CACHE_LOCK:
-            CACHE[cache_key] = (time.time() - TTL_PROGRAM + 45, program_data)
+            CACHE[cache_key] = (time.time() - ttl + 45, program_data)
     return program_data
 
 
@@ -2927,14 +2993,14 @@ def race_trainers(date_str, city_id, race_no):
 
 
 PROG_REFRESHING = set()
-STALE_PROGRAM_MAX_S = 30 * 60
+STALE_PROGRAM_MAX_S = 4 * 60   # 'güncelin gerisinde' kalmasın: en fazla 4 dk eski bülten gösterilir
 
 
 def stale_program(date_str, city_id):
     """Bültenin süresi (5 dk) dolmuş ama 30 dk'dan yeni kopyası varsa onu döndürür ve arka planda yeniler.
     Kullanıcı 4–8 sn beklemez; AGF/ganyan en fazla bir yenileme turu geride kalır (↻ her zaman tazeler)."""
     key = f"prog_{date_str}_{city_id}_1"
-    if cache_peek(key, TTL_PROGRAM) is not None:
+    if cache_peek(key, program_ttl(date_str)) is not None:
         return None  # taze kopya var: normal yol zaten anında döner
     stale = cache_peek(key, STALE_PROGRAM_MAX_S)
     if stale is None:
@@ -2968,6 +3034,11 @@ def _wait_for_users(max_wait=60):
     t0 = time.time()
     while USER_REQUESTS > 0 and time.time() - t0 < max_wait:
         time.sleep(0.3)
+    # TJK bizi sınırladıysa ön hazırlık bekleme süresi bitene kadar durur
+    while time.time() < TJK_RATE["cooldown_until"]:
+        WARM_STATE["paused"] = "TJK sınırı: bekleniyor"
+        time.sleep(2)
+    WARM_STATE.pop("paused", None)
 
 
 def warm_once(days=2):
@@ -2987,9 +3058,12 @@ def warm_once(days=2):
             except Exception:
                 continue
             for r in prog["races"]:
-                jobs = [("antrenör", race_trainers), ("form tablosu", race_maiden), ("simülasyon", race_simulation)]
-                if MD.is_maiden_race(r):
-                    jobs += [("aile", race_family)]
+                # TJK yükü: yarın için yalnız form tablosu; ağır işler (simülasyon, antrenör, aile) bugün için
+                jobs = [("form tablosu", race_maiden)]
+                if i == 0:
+                    jobs += [("antrenör", race_trainers), ("simülasyon", race_simulation)]
+                    if MD.is_maiden_race(r):
+                        jobs += [("aile", race_family)]
                 for label, fn in jobs:
                     _wait_for_users()
                     WARM_STATE["step"] = f"{date_str} {c['name']} {r['race_no']}. koşu {label}"
@@ -2997,7 +3071,9 @@ def warm_once(days=2):
                         fn(date_str, c["id"], r["race_no"])
                     except Exception:
                         pass
-            # Dayının günlük raporu (koşuların simülasyonları hazır olduktan sonra hızlı)
+            # Dayının günlük raporu (koşuların simülasyonları hazır olduktan sonra hızlı) — yalnız bugün
+            if i:
+                continue
             _wait_for_users()
             WARM_STATE["step"] = f"{date_str} {c['name']} dayının raporu"
             try:
@@ -3032,7 +3108,7 @@ def warm_once(days=2):
     WARM_STATE["last_done"] = tr_now().strftime("%d.%m.%Y %H:%M")
 
 
-PROGRAM_REFRESH_S = 4 * 60
+PROGRAM_REFRESH_S = 2 * 60
 
 
 def refresh_today_programs():
@@ -3044,7 +3120,7 @@ def refresh_today_programs():
         return
     for c in cities:
         _wait_for_users()
-        if cache_peek(f"prog_{date_str}_{c['id']}_1", TTL_PROGRAM - 60) is None:
+        if cache_peek(f"prog_{date_str}_{c['id']}_1", 60) is None:
             try:
                 fetch_city_program(date_str, city_id=c["id"], city_name=c["name"])
             except Exception:
@@ -3141,7 +3217,10 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
                                  "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,
                                  "warm": WARM_STATE,
                                  "cache": {"entries": len(CACHE), "mb": round(CACHE_STATS["bytes"] / 1048576, 1),
-                                           "evicted": CACHE_STATS["evicted"]}})
+                                           "evicted": CACHE_STATS["evicted"]},
+                                 "tjk": {c: {"interval": round(r["interval"], 2), "429": r["count_429"],
+                                             "cooldown_s": max(0, int(r["cooldown_until"] - time.time()))}
+                                         for c, r in TJK_RATES.items()}})
             return
 
         if parsed.path == "/api/horse_relatives":
@@ -3287,7 +3366,14 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
                 data = None
                 if city_id and params.get("refresh", ["0"])[0] != "1":
                     data = stale_program(date_str, city_id)  # eskiyse anında göster, arkada yenile
-                data = data or fetch_city_program(date_str, city_id=city_id, city_name=city_name)
+                try:
+                    data = data or fetch_city_program(date_str, city_id=city_id, city_name=city_name)
+                except Exception:
+                    # TJK yanıt vermiyor / sınırladı: son çekilen kopya (1 saate kadar) gösterilir
+                    old = cache_peek(f"prog_{date_str}_{city_id}_1", 3600) if city_id else None
+                    if old is None:
+                        raise
+                    data = dict(old, stale=True)
                 weights = parse_weights_param(params.get("w", [None])[0])
                 if weights and weights != DEFAULT_WEIGHTS:
                     data = reweight_program(data, weights)

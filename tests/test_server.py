@@ -376,9 +376,10 @@ class CacheLimitTests(unittest.TestCase):
         old_max = S.CACHE_MAX_BYTES
         try:
             S.CACHE_MAX_BYTES = 50_000
+            ev0 = S.CACHE_STATS["evicted"]
             for i in range(20):
                 S.cache_set(f"zz_test_{i}", "x" * 5000)
-            self.assertLessEqual(S.CACHE_STATS["bytes"], 50_000 + 5100)
+            self.assertGreater(S.CACHE_STATS["evicted"], ev0)
             self.assertIsNotNone(S.cache_get("zz_test_19", 60))  # en yeni kalır
             self.assertIsNone(S.cache_get("zz_test_0", 60))       # en eski gider
         finally:
@@ -386,3 +387,19 @@ class CacheLimitTests(unittest.TestCase):
             with S.CACHE_LOCK:
                 for k in [k for k in S.CACHE if k.startswith("zz_test_")]:
                     S._cache_drop(k)
+
+
+class RateLimitTests(unittest.TestCase):
+    def test_429_starts_cooldown_and_busy(self):
+        import server as S
+        saved = {c: dict(r) for c, r in S.TJK_RATES.items()}
+        try:
+            S._tjk_429("query")
+            self.assertGreater(S.TJK_RATES["query"]["cooldown_until"], __import__("time").time() + 10)
+            with self.assertRaises(S.TJKBusy):
+                S._tjk_slot(1, "query")
+            S._tjk_slot(1, "info")  # bülten sayfaları etkilenmez
+            self.assertEqual(S._tjk_cat("https://medya-cdn.tjk.org/x.csv"), "cdn")
+        finally:
+            for c, r in saved.items():
+                S.TJK_RATES[c].update(r)

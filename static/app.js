@@ -70,9 +70,13 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadProgram(cityId = null, forceRefresh = false, opts = {}) {
   const loadingEl = document.getElementById('loadingOverlay');
   const mainEl = document.getElementById('mainContent');
-  if (LOADING_MARKUP !== null) loadingEl.innerHTML = LOADING_MARKUP;
-  loadingEl.classList.remove('hidden');
-  mainEl.classList.add('hidden');
+  const silent = !!opts.silent;   // otomatik yenileme: yükleniyor ekranı yok, hata sessiz
+  if (!silent) {
+    if (LOADING_MARKUP !== null) loadingEl.innerHTML = LOADING_MARKUP;
+    loadingEl.classList.remove('hidden');
+    mainEl.classList.add('hidden');
+  }
+  const scrollY = window.scrollY;
 
   try {
     let url = `/api/program?refresh=${forceRefresh ? '1' : '0'}`;
@@ -111,7 +115,9 @@ async function loadProgram(cityId = null, forceRefresh = false, opts = {}) {
 
     loadingEl.classList.add('hidden');
     mainEl.classList.remove('hidden');
+    if (silent) window.scrollTo(0, scrollY);
   } catch (err) {
+    if (silent) return;
     loadingEl.innerHTML = `
       <div class="p-6 rounded-xl bg-white border border-[#7A1C1C]/40 text-center max-w-xs shadow-md">
         <div class="text-2xl mb-2">⚠️</div>
@@ -208,9 +214,37 @@ function selectDate(date) {
   loadProgram(STATE.currentCityId, false);
 }
 
+// ---------------- GÜNCELLİK: bugünün bülteni 2 dk'da bir sessizce yenilenir ----------------
+const AUTO_REFRESH_MS = 120000;
+function todayStr() {
+  const d = new Date(Date.now() + (3 * 60 + new Date().getTimezoneOffset()) * 60000);  // Türkiye saati
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+function updateFreshness() {
+  const el = document.getElementById('freshness');
+  const p = STATE.program;
+  if (!el || !p || !p.fetched_ts) return;
+  const min = Math.max(0, Math.floor((Date.now() / 1000 - p.fetched_ts) / 60));
+  el.textContent = `Güncellendi ${(p.fetched_at || '').slice(0, 5)} • ${min ? min + ' dk önce' : 'az önce'}${p.stale ? ' (TJK şu an yanıt vermiyor)' : ''}`;
+}
+function autoRefreshDue() {
+  const p = STATE.program;
+  if (!p || document.visibilityState !== 'visible' || p.date !== todayStr()) return false;
+  const modalOpen = !document.getElementById('horseModal').classList.contains('hidden')
+    || !document.getElementById('jockeyModal').classList.contains('hidden');
+  return !modalOpen && Date.now() / 1000 - (p.fetched_ts || 0) > AUTO_REFRESH_MS / 1000 - 5;
+}
+function autoRefresh() {
+  if (autoRefreshDue()) loadProgram(STATE.currentCityId, false, { keepRace: true, silent: true });
+  updateFreshness();
+}
+setInterval(autoRefresh, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoRefresh(); });
+
 function renderHeaderAndTabs() {
   const p = STATE.program;
-  document.getElementById('headerMeta').innerHTML = `${p.city_name} ${p.meeting_day} • ${p.date} • Saat: ${p.fetched_at}`;
+  document.getElementById('headerMeta').innerHTML = `${p.city_name} ${p.meeting_day} • ${p.date} • <span id="freshness">Güncellendi ${(p.fetched_at || '').slice(0, 5)}</span>`;
+  updateFreshness();
 
   // City Pills
   const cityContainer = document.getElementById('cityTabs');
@@ -818,7 +852,7 @@ function renderClassCard(race) {
             ${r.better.length ? '<span class="px-1 rounded bg-[#0F291E] text-[#E6C762] text-[9px] font-extrabold flex-shrink-0">SINIF DÜŞÜYOR</span>'
               : (r.best && todayScore != null && classScore(r.best.key) < todayScore - CLASS_MARGIN ? '<span class="px-1 rounded bg-[#7A1C1C]/10 text-[#7A1C1C] text-[9px] font-extrabold flex-shrink-0">SINIF YÜKSELİYOR</span>' : '')}
             <span class="text-[10px] text-[#44403C] flex-shrink-0 w-[112px] text-right leading-tight">${r.best ? `en iyi: <strong>${r.best.label}</strong>${r.best.last_date ? `<div class="text-[9px] text-[#57534E]">son: ${shortDate(r.best.last_date)} • ${agoText(r.best.last_date)}</div>` : ''}` : (r.loaded ? (r.starts ? '' : 'ilk koşu') : '…')}</span>
-            <span class="mono text-[10px] flex-shrink-0 w-[70px] text-right" title="Tüm koşularında ilk 3 yüzdesi">${r.cs && r.cs.starts ? `İlk3 <strong class="text-[#0F291E]">%${r.cs.top3_pct}</strong>` : ''}</span>
+            <span class="mono text-[10px] flex-shrink-0 w-[70px] text-right" title="Tüm yarışlarında kaç kez ilk 3'e girdi / kaç yarış">${r.cs && r.cs.starts ? `İlk3 <strong class="text-[#0F291E]">${(r.cs.w1 || 0) + (r.cs.w2 || 0) + (r.cs.w3 || 0)}/${r.cs.starts}</strong>` : ''}</span>
           </div>
           ${r.better.length ? `<div class="text-[10px] text-[#0F291E] pl-9 leading-snug">Bugünden iyi koşular <span class="text-[#78716C]">(eskiden yeniye)</span>: ${r.better.map(b => `<strong>${b.label}</strong> (${b.starts}K${b.best_pos ? `, en iyi ${b.best_pos}.` : ''}${b.last_date ? `, son ${shortDate(b.last_date)}` : ''})`).join(' → ')}</div>` : ''}
           ${open && r.cb && r.cb.length ? `<div class="pl-9 pt-1">${[...r.cb].sort((a, b) => classScore(b.key) - classScore(a.key)).map(chip).join('')}</div>` : ''}
@@ -1033,6 +1067,11 @@ function paintHorseExtras(race, h) {
   scheduleDistanceCompare(race);
 }
 
+// Sayı + yüzde: 'İlk 3: 12 (%30)' — tüm yarışlarında kaç kez
+function cntPill(label, n, pct, strong) {
+  return `<span class="${strong ? 'text-[#0F291E] font-extrabold' : 'text-[#44403C] font-bold'}">${label}: <span class="mono">${n || 0}</span> <span class="mono text-[10px] font-semibold opacity-80">(%${Math.round(pct || 0)})</span></span>`;
+}
+
 function pctPill(label, val, strong) {
   return `<span class="${strong ? 'text-[#0F291E] font-extrabold' : 'text-[#44403C] font-bold'}">${label} <span class="mono">%${val}</span></span>`;
 }
@@ -1189,9 +1228,11 @@ function horseExtrasHTML(race, h) {
     const c = ex.career_stats;
     karne = c.starts ? `
       <span class="text-[9px] font-extrabold text-[#8C5A3C] uppercase">Karne</span>
-      <span class="mono font-bold text-[#18181B]">${c.starts}K</span>
-      ${pctPill('1.', c.win_pct, true)} ${pctPill('2.', c.second_pct)} ${pctPill('3.', c.third_pct)}
-      ${pctPill('İlk 3', c.top3_pct, true)} ${pctPill('İlk 5', c.top5_pct)}
+      <span class="mono font-bold text-[#18181B]">${c.starts} yarış</span>
+      ${cntPill('1.', c.w1, c.win_pct, true)}
+      ${cntPill('İlk 3', (c.w1 || 0) + (c.w2 || 0) + (c.w3 || 0), c.top3_pct, true)}
+      ${cntPill('İlk 5', (c.w1 || 0) + (c.w2 || 0) + (c.w3 || 0) + (c.w4 || 0) + (c.w5 || 0), c.top5_pct)}
+      <span class="text-[10px] text-[#78716C] mono">2.: ${c.w2 || 0} • 3.: ${c.w3 || 0}</span>
       ${hpTrendHTML(ex.hp_history)}
     ` : '<span class="text-[#78716C]">İlk koşusu — karne yok</span>';
   }
