@@ -225,7 +225,7 @@ function updateFreshness() {
   const p = STATE.program;
   if (!el || !p || !p.fetched_ts) return;
   const min = Math.max(0, Math.floor((Date.now() / 1000 - p.fetched_ts) / 60));
-  el.textContent = `Güncellendi ${(p.fetched_at || '').slice(0, 5)} • ${min ? min + ' dk önce' : 'az önce'}${p.stale ? ' (TJK şu an yanıt vermiyor)' : ''}`;
+  el.textContent = `Güncellendi ${(p.fetched_at || '').slice(0, 5)} • ${min ? min + ' dk önce' : 'az önce'}${p.stale ? ' (TJK şu an yanıt vermiyor)' : ''}${p.degraded ? ' • ⚠️ Yedek mod: TJK sayfaları şu an kapalı, bülten CSV\'den (forma, karne, idman gelmiyor; TJK açılınca kendiliğinden düzelir)' : ''}`;
 }
 function autoRefreshDue() {
   const p = STATE.program;

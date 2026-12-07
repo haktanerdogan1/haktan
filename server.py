@@ -312,6 +312,38 @@ def parse_time_to_seconds(t_str):
     return None
 
 
+# Yerli hipodromlar ve TJK il kodları (bülten ve istatistik sayfalarında aynı)
+DOMESTIC_CITY_IDS = {"Adana": "1", "İzmir": "2", "İstanbul": "3", "Bursa": "4", "Ankara": "5",
+                     "Şanlıurfa": "6", "Elazığ": "7", "Diyarbakır": "8", "Kocaeli": "9", "Antalya": "10"}
+
+
+def program_csv_url(date_str, city_name):
+    d, m, y = date_str.split("/")
+    path = (f"/raporftp/TJKPDF/{y}/{y}-{m}-{d}/CSV/GunlukYarisProgrami/"
+            f"{d}.{m}.{y}-{city_name.replace(' ', '')}-GunlukYarisProgrami-TR.csv")
+    return "https://medya-cdn.tjk.org" + urllib.parse.quote(path, safe="/:.-_")
+
+
+def cities_from_csv(date_str):
+    """YEDEK MOD: TJK sayfaları kapalıyken yarış olan illeri bülten CSV'lerinden (medya-cdn) bulur."""
+    def probe(item):
+        name, cid = item
+        try:
+            text = fetch_cached(program_csv_url(date_str, name), 600)
+        except Exception:
+            return None
+        m = re.search(r'1\.\s*Ko[sş]u\s*:\s*(\d{1,2})[\.:](\d{2})', text)
+        enc = urllib.parse.quote(date_str, safe="")
+        return {"id": cid, "name": name, "is_domestic": True, "degraded": True,
+                "first_race": f"{int(m.group(1)):02d}:{m.group(2)}" if m else None,
+                "url": f"https://www.tjk.org/TR/YarisSever/Info/Sehir/GunlukYarisProgrami?SehirId={cid}&QueryParameter_Tarih={enc}&SehirAdi={urllib.parse.quote(name)}&Era=today"}
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        found = [c for c in pool.map(probe, DOMESTIC_CITY_IDS.items()) if c]
+    found.sort(key=lambda c: (c["first_race"] or "99:99", int(c["id"])))
+    return found
+
+
 def get_available_cities(date_str, with_times=False):
     """
     date_str format: DD/MM/YYYY (e.g. '19/11/2026')
@@ -324,7 +356,16 @@ def get_available_cities(date_str, with_times=False):
 
     encoded_date = urllib.parse.quote(date_str, safe="")
     url = f"https://www.tjk.org/TR/YarisSever/Info/Page/GunlukYarisProgrami?QueryParameter_Tarih={encoded_date}&Era=today"
-    html = fetch_url(url)
+    try:
+        html = fetch_url(url)
+    except Exception:
+        # TJK sayfaları yanıt vermiyor / sınırladı: hangi illerde yarış olduğunu CSV dosyalarından bul
+        cities = cities_from_csv(date_str)
+        if cities:
+            with CACHE_LOCK:
+                CACHE[cache_key] = (time.time() - TTL_CITIES + 120, cities)  # 2 dk sonra asıl sayfayı yeniden dene
+            return cities
+        raise
 
     pattern = r'href=["\'](/TR/YarisSever/Info/Sehir/GunlukYarisProgrami\?SehirId=(\d+)[^"\']*SehirAdi=([^"\'&]+)[^"\']*)["\']'
     matches = re.findall(pattern, html)
@@ -2882,11 +2923,16 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
         return cached
 
     # İl sayfası güncel ganyanı taşır: bugün için kısa saklanır
-    city_html = fetch_cached(target_city["url"], 90 if ttl == TTL_PROGRAM_TODAY else 240)
+    degraded = False
+    try:
+        city_html = fetch_cached(target_city["url"], 90 if ttl == TTL_PROGRAM_TODAY else 240)
+    except Exception:
+        # YEDEK MOD: TJK sayfaları kapalı; bülten yalnız CSV'den (forma, at kimliği, canlı ganyan yok)
+        city_html, degraded = "", True
     html_extras = extract_horse_extras_from_html(city_html)
     # Geçmiş günlerin arşivlenmesinde jokey istatistiği çekilmez (yüzlerce gereksiz TJK isteği;
     # 'bu yıl' istatistiği o günden sonraki koşuları da içerdiği için ölçümde kullanılamaz)
-    jockeys_ready = attach_jockey_stats(html_extras, date_str, target_city["id"] if target_city.get("is_domestic") else None) if with_jockeys else True
+    jockeys_ready = attach_jockey_stats(html_extras, date_str, target_city["id"] if target_city.get("is_domestic") else None) if (with_jockeys and not degraded) else True
 
     # Find CSV link inside city_html
     csv_m = re.search(r'href=["\'](https://medya-cdn\.tjk\.org/[^"\']+\.csv)["\']', city_html, re.I)
@@ -2915,7 +2961,12 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
     program_data["fetched_ts"] = int(time.time())
 
     program_data["jockeys_pending"] = not jockeys_ready
-    if jockeys_ready:
+    program_data["degraded"] = degraded
+    if degraded:
+        # Yedek bülten kısa saklanır: TJK açılınca tam bülten gelsin
+        with CACHE_LOCK:
+            CACHE[cache_key] = (time.time() - ttl + 60, program_data)
+    elif jockeys_ready:
         cache_set(cache_key, program_data)
     else:
         # Jokey verisi arka planda tamamlanıyor: bülteni kısa süre (45 sn) sakla, sonra yeniden kur
