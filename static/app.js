@@ -842,12 +842,13 @@ function renderClassCard(race) {
   const isSame = b => todayScore != null && Math.abs(classScore(b.key) - todayScore) <= CLASS_MARGIN;
   const rows = race.horses.map(h => {
     const ex = h.at_id && STATE.extras[h.at_id];
-    const cb = ex && !ex.failed ? (ex.class_breakdown || []) : null;
-    const cs = ex && ex.career_stats;
+    const archive = classArchive.get(h);
+    const cb = ex && !ex.failed ? (ex.class_breakdown || []) : archive?.class_breakdown;
+    const cs = ex && !ex.failed ? ex.career_stats : archive?.career_stats;
     const best = cb && cb.length ? cb.reduce((a, b) => (classScore(b.key) > classScore(a.key) ? b : a)) : null;
     // Bugünden iyi sınıflar: o sınıfta en son koştuğu tarihe göre eskiden yeniye
     const better = cb ? cb.filter(isBetter).sort((a, b) => parseDMY(a.last_date) - parseDMY(b.last_date)) : [];
-    return { h, cb, cs, best, better, loaded: !!ex };
+    return { h, cb, cs, best, better, archive: !!archive && (!ex || ex.failed), loaded: !!ex };
   });
   rows.sort((a, b) => ((b.best ? classScore(b.best.key) : 0) - (a.best ? classScore(a.best.key) : 0)) || ((b.cs ? b.cs.top3_pct : 0) - (a.cs ? a.cs.top3_pct : 0)));
   const pending = rows.filter(r => !r.loaded && !identityFailures.has(r.h)).length;
@@ -869,7 +870,7 @@ function renderClassCard(race) {
             <span class="flex-1 min-w-0 font-bold text-[#18181B] truncate">${r.h.name}</span>
             ${r.better.length ? '<span class="px-1 rounded bg-[#0F291E] text-[#E6C762] text-[9px] font-extrabold flex-shrink-0">SINIF DÜŞÜYOR</span>'
               : (r.best && todayScore != null && classScore(r.best.key) < todayScore - CLASS_MARGIN ? '<span class="px-1 rounded bg-[#7A1C1C]/10 text-[#7A1C1C] text-[9px] font-extrabold flex-shrink-0">SINIF YÜKSELİYOR</span>' : '')}
-            <span class="text-[10px] text-[#44403C] flex-shrink-0 w-[112px] text-right leading-tight">${r.best ? `en iyi: <strong>${r.best.label}</strong>${r.best.last_date ? `<div class="text-[9px] text-[#57534E]">son: ${shortDate(r.best.last_date)} • ${agoText(r.best.last_date)}</div>` : ''}` : (r.cs?.starts === 0 ? 'İlk koşu' : r.loaded || identityFailures.has(r.h) ? 'Sınıf verisi yok' : 'Yükleniyor…')}</span>
+            <span class="text-[10px] text-[#44403C] flex-shrink-0 w-[112px] text-right leading-tight">${r.best ? `en iyi: <strong>${r.best.label}</strong>${r.archive ? `<div class="text-[9px] text-[#57534E]">Pedigri Analiz · ${r.cs.starts} koşu</div>` : ''}${r.best.last_date ? `<div class="text-[9px] text-[#57534E]">son: ${shortDate(r.best.last_date)} • ${agoText(r.best.last_date)}</div>` : ''}` : (r.cs?.starts === 0 ? 'İlk koşu' : r.loaded || identityFailures.has(r.h) ? 'Sınıf verisi yok' : 'Yükleniyor…')}</span>
             <span class="mono text-[10px] flex-shrink-0 w-[70px] text-right" title="Tüm yarışlarında kaç kez ilk 3'e girdi / kaç yarış">${r.cs && r.cs.starts ? `İlk3 <strong class="text-[#0F291E]">${(r.cs.w1 || 0) + (r.cs.w2 || 0) + (r.cs.w3 || 0)}/${r.cs.starts}</strong>` : ''}</span>
           </div>
           ${r.better.length ? `<div class="text-[10px] text-[#0F291E] pl-9 leading-snug">Bugünden iyi koşular <span class="text-[#78716C]">(eskiden yeniye)</span>: ${r.better.map(b => `<strong>${b.label}</strong> (${b.starts}K${b.best_pos ? `, en iyi ${b.best_pos}.` : ''}${b.last_date ? `, son ${shortDate(b.last_date)}` : ''})`).join(' → ')}</div>` : ''}
@@ -1038,6 +1039,7 @@ function isCurrentRace(race) {
   return STATE.program && STATE.program.races[STATE.currentRaceIndex] === race;
 }
 
+const classArchive = new WeakMap();
 const identityRequests = new WeakMap();
 const identityFailures = new WeakMap();
 const raceExtrasRequests = new WeakSet();
@@ -1085,6 +1087,16 @@ function loadRaceExtras(race) {
     : needsFetch(identityFailures.get(h)));
   if (queue.length) raceExtrasRequests.add(race);
   race.horses.filter(h => !queue.includes(h)).forEach(h => paintHorseExtras(race, h));
+  const date = STATE.program.date;
+  const loadClassArchive = async h => {
+    if (classArchive.has(h) || !h.sire || !h.dam) return;
+    const query = new URLSearchParams({ name: h.name, sire: h.sire, dam: h.dam, date });
+    try {
+      classArchive.set(h, await fetchJSON(`/api/horse_class_archive?${query}`));
+    } catch {
+      // The primary history error remains visible if the archive has no match.
+    }
+  };
   let active = 0;
   const next = () => {
     if (!active && (!queue.length || !isCurrentRace(race))) raceExtrasRequests.delete(race);
@@ -1103,8 +1115,11 @@ function loadRaceExtras(race) {
           if (!isCurrentRace(race)) return;
           return fetchJSON(`/api/horse_history?lite=1&at_id=${encodeURIComponent(atId)}&weight=${h.weight}&dist=${race.distance_m}&arab=${isArab}`)
             .then(d => { d._dist = race.distance_m; if (!(STATE.extras[atId] || {})._full) STATE.extras[atId] = d; })
-            .catch(() => { if (!(STATE.extras[atId] || {})._full) STATE.extras[atId] = { failed: true, failedAt: Date.now() }; });
-        }, () => {})
+            .catch(async () => {
+              await loadClassArchive(h);
+              if (!(STATE.extras[atId] || {})._full) STATE.extras[atId] = { failed: true, failedAt: Date.now() };
+            });
+        }, () => isCurrentRace(race) ? loadClassArchive(h) : undefined)
         .finally(() => {
           active--;
           if (isCurrentRace(race)) paintHorseExtras(race, h);

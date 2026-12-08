@@ -1614,6 +1614,67 @@ def parse_horse_race_rows(tbody_html):
     return rows
 
 
+
+def fetch_class_archive(name, sire, dam, race_date):
+    """Read the published domestic starts and match both parents before using them."""
+    import unicodedata
+
+    def horse_key(value):
+        value = strip_country(value.upper()).replace("I", "i").replace("İ", "i")
+        value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
+        return re.sub(r"[^a-z0-9]+", "-", value).strip("-")
+
+    slug = horse_key(name)
+    if not slug or not sire or not dam:
+        raise ValueError("At ve soy bilgisi eksik")
+    url = f"https://pedigrianaliz.com/at/{slug}"
+    page = cache_get(url, 21600)
+    if page is None:
+        request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/html"})
+        with urllib.request.urlopen(request, timeout=8) as response:
+            page = response.read(4 * 1024 * 1024).decode("utf-8")
+        cache_set(url, page)
+    title = re.search(r"<h1\b[^>]*>(.*?)</h1>", page, re.S)
+    pedigree = re.search(r'<div\b[^>]*id="sec-pedigri"[^>]*>(.*?)(?=<div\b[^>]*id="sec-|\Z)', page, re.S)
+    if not title or horse_key(clean_cell(title[1])) != slug or not pedigree:
+        raise ValueError("Arşivde at kimliği doğrulanamadı")
+    parents = re.findall(r'<div\b[^>]*class="[^"]*\bsoy-h\b[^"]*\bk1\b[^"]*"[^>]*>(.*?)</div>', pedigree[1], re.S)
+    if [horse_key(clean_cell(p)) for p in parents[:2]] != [horse_key(sire), horse_key(dam)]:
+        raise ValueError("Arşivde anne veya baba eşleşmedi")
+
+    domestic = {tr_upper(city) for city in DOMESTIC_CITY_IDS}
+    groups, positions = {}, []
+    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page, re.S):
+        cells = [clean_cell(c) for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)]
+        if len(cells) != 11 or not re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", cells[0]):
+            continue
+        day = datetime.strptime(cells[0], "%d.%m.%Y")
+        if day >= race_date or tr_upper(cells[1]) not in domestic:
+            continue
+        if "KOŞMAZ" in tr_upper(cells[4]) or "KOŞMADI" in tr_upper(cells[4]):
+            continue
+        key, label, order = classify_race(cells[6])
+        place = re.match(r"\d+", cells[4])
+        pos = int(place[0]) if place else 0
+        positions.append(pos)
+        group = groups.setdefault(key, {"label": label, "order": order, "positions": [], "day": day})
+        group["positions"].append(pos)
+        group["day"] = max(group["day"], day)
+    if not groups:
+        raise ValueError("Arşivde geçmiş Türkiye koşusu bulunamadı")
+
+    def finish_places(values):
+        return build_finish_block(len(values), [values.count(i) for i in range(1, 6)])
+
+    breakdown = []
+    for key, group in groups.items():
+        values = group["positions"]
+        breakdown.append(dict(finish_places(values), key=key, label=group["label"], order=group["order"],
+                              last_date=group["day"].strftime("%d.%m.%Y"),
+                              best_pos=min((pos for pos in values if pos), default=None)))
+    return {"class_breakdown": breakdown, "career_stats": finish_places(positions)}
+
+
 def fetch_horse_bankomat_sheet(at_id, today_weight=57.0, target_dist=1200, is_arab=False, lite=False):
     """
     Safkanın TJK sayfalarından:
@@ -3280,6 +3341,18 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
                     if expected and normalize(horse.get(field, "")) != normalize(expected):
                         raise ValueError("At adı bulundu ancak anne/baba bilgisi eşleşmedi")
                 self.send_json(200, {"ok": True, "data": horse})
+            except Exception as e:
+                self.send_json(503, {"ok": False, "error": str(e)})
+            return
+
+        if parsed.path == "/api/horse_class_archive":
+            params = urllib.parse.parse_qs(parsed.query)
+            try:
+                name, sire, dam, date = (params.get(key, [""])[0].strip() for key in ("name", "sire", "dam", "date"))
+                if not all(0 < len(value) <= 100 for value in (name, sire, dam)):
+                    raise ValueError("Geçersiz at veya soy bilgisi")
+                data = fetch_class_archive(name, sire, dam, datetime.strptime(date, "%d/%m/%Y"))
+                self.send_json(200, {"ok": True, "data": data})
             except Exception as e:
                 self.send_json(503, {"ok": False, "error": str(e)})
             return
