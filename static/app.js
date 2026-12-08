@@ -790,7 +790,7 @@ function renderCurrentRace() {
   renderPaceAndSimulationView(race);
   renderDistanceCompare(race);
   renderRaceWarnings(race);
-  renderClassCard(race);
+  renderTechnicalRanking(race);
   renderIdmanCard(race);
   renderMaidenCard(race);
   loadRaceTrainers(race);
@@ -804,9 +804,6 @@ function renderCurrentRace() {
 // start numarası AGF'ye anlamlı katkı yaptı. Ayrıntı: maiden.py
 // ------------------------------------------------------------------
 // ------------------------------------------------------------------
-// SINIF SIRALAMASI — atlar geçmişte koştukları en iyi sınıfa göre (Grup 1 en üstte, Maiden en altta).
-// Bugünkü koşudan daha iyi sınıflarda koşmuş atlar "SINIF DÜŞÜYOR" ile öne çıkar.
-// ------------------------------------------------------------------
 // 14.06.2024 -> 14.06.24 ; kaç gün/ay/yıl önce
 function shortDate(d) { const p = (d || '').split('.'); return p.length === 3 ? `${p[0]}.${p[1]}.${p[2].slice(2)}` : d; }
 function agoText(d) {
@@ -819,69 +816,26 @@ function agoText(d) {
   return `${y} yıl${m ? ` ${m} ay` : ''} önce`;
 }
 
-// Sınıf puanı (yüksek = daha iyi): Şartlı 1 / Maiden / Şartlı 19 aynı seviye; Handikap puanına göre
-function classScore(key) {
-  const k = key || '';
-  let m;
-  if ((m = k.match(/^grup(\d)$/))) return { 1: 100, 2: 95, 3: 90 }[m[1]] || 90;
-  if (k === 'kv') return 85;
-  if ((m = k.match(/^sartli(\d+)$/))) { const n = +m[1]; return n >= 1 && n <= 5 ? 40 + 5 * n : 45; }
-  if ((m = k.match(/^handikap(\d+)$/))) return 30 + 1.5 * Math.min(+m[1], 26);
-  if (k === 'handikap') return 50;
-  if (k === 'maiden') return 45;
-  if (k === 'satis') return 35;
-  return 30;
-}
-const CLASS_MARGIN = 2;  // bundan küçük farklar aynı seviye sayılır
-
-function renderClassCard(race) {
-  const el = document.getElementById('classCard');
+function renderTechnicalRanking(race) {
+  const el = document.getElementById('technicalRanking');
   if (!el) return;
-  const todayScore = race.class_key ? classScore(race.class_key) : null;
-  const isBetter = b => todayScore != null && classScore(b.key) > todayScore + CLASS_MARGIN;
-  const isSame = b => todayScore != null && Math.abs(classScore(b.key) - todayScore) <= CLASS_MARGIN;
-  const rows = race.horses.map(h => {
-    const ex = h.at_id && STATE.extras[h.at_id];
-    const archive = classArchive.get(h);
-    const cb = ex && !ex.failed ? (ex.class_breakdown || []) : archive?.class_breakdown;
-    const cs = ex && !ex.failed ? ex.career_stats : archive?.career_stats;
-    const best = cb && cb.length ? cb.reduce((a, b) => (classScore(b.key) > classScore(a.key) ? b : a)) : null;
-    // Bugünden iyi sınıflar: o sınıfta en son koştuğu tarihe göre eskiden yeniye
-    const better = cb ? cb.filter(isBetter).sort((a, b) => parseDMY(a.last_date) - parseDMY(b.last_date)) : [];
-    return { h, cb, cs, best, better, archive: !!archive && (!ex || ex.failed), loaded: !!ex };
-  });
-  rows.sort((a, b) => ((b.best ? classScore(b.best.key) : 0) - (a.best ? classScore(a.best.key) : 0)) || ((b.cs ? b.cs.top3_pct : 0) - (a.cs ? a.cs.top3_pct : 0)));
-  const pending = rows.filter(r => !r.loaded && !identityFailures.has(r.h)).length;
-  const open = !!STATE.classOpen;
-  const nBetter = rows.filter(r => r.better.length).length;
-  const chip = b => `<span class="inline-block px-1.5 py-0.5 rounded border text-[10px] mr-1 mb-1 ${isBetter(b) ? 'border-[#0F291E]/40 bg-[#0F291E]/5 text-[#0F291E] font-bold' : isSame(b) ? 'border-[#A67C37]/50 bg-[#A67C37]/10 text-[#18181B]' : 'border-[#E2DDD2] text-[#57534E]'}">${b.label}: ${b.starts}K${b.w1 ? ` • ${b.w1} gal.` : ''} • İlk3 %${b.top3_pct}${b.best_pos ? ` • en iyi ${b.best_pos}.` : ''}${b.last_date ? ` • son ${shortDate(b.last_date)}` : ''}</span>`;
+  const hasScore = h => Number.isFinite(h.quant_score);
+  const score = h => hasScore(h) ? h.quant_score : -Infinity;
+  const horses = [...race.horses].sort((a, b) => (score(b) - score(a)) || (a.no - b.no));
   el.innerHTML = `
-    <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-      <span class="serif-title text-sm font-bold text-[#0F291E] uppercase">🏆 Sınıf Sıralaması</span>
-      <span class="text-[10px] text-[#57534E]">Bugün: <strong class="text-[#18181B]">${race.class_label || race.condition || '—'}</strong>${pending ? ` • ⏳ ${pending} at` : ''}</span>
-    </div>
-    ${nBetter ? `<div class="text-[11px] text-[#0F291E] font-bold mb-1">⬇️ ${nBetter} at bugünkünden daha iyi sınıflarda koşmuş (sınıf düşüyor)</div>` : ''}
-    <div class="divide-y divide-[#E8E3D8]">
-      ${rows.map((r, index) => `
-        <div onclick="openHorseModal(${r.h.no})" class="cursor-pointer py-1.5">
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="mono font-extrabold text-[#0F291E] w-6 flex-shrink-0" title="Sınıf sırası">${r.best ? `${index + 1}.` : '—'}</span>
-            <span class="mono text-[#57534E] w-6 flex-shrink-0" title="At numarası">#${r.h.no}</span>
-            <span class="flex-1 min-w-0 font-bold text-[#18181B] truncate">${r.h.name}</span>
-            ${r.better.length ? '<span class="px-1 rounded bg-[#0F291E] text-[#E6C762] text-[9px] font-extrabold flex-shrink-0">SINIF DÜŞÜYOR</span>'
-              : (r.best && todayScore != null && classScore(r.best.key) < todayScore - CLASS_MARGIN ? '<span class="px-1 rounded bg-[#7A1C1C]/10 text-[#7A1C1C] text-[9px] font-extrabold flex-shrink-0">SINIF YÜKSELİYOR</span>' : '')}
-            <span class="text-[10px] text-[#44403C] flex-shrink-0 w-[112px] text-right leading-tight">${r.best ? `en iyi: <strong>${r.best.label}</strong>${r.archive ? `<div class="text-[9px] text-[#57534E]">Pedigri Analiz · ${r.cs.starts} koşu</div>` : ''}${r.best.last_date ? `<div class="text-[9px] text-[#57534E]">son: ${shortDate(r.best.last_date)} • ${agoText(r.best.last_date)}</div>` : ''}` : (r.cs?.starts === 0 ? 'İlk koşu' : r.loaded || identityFailures.has(r.h) ? 'Sınıf verisi yok' : 'Yükleniyor…')}</span>
-            <span class="mono text-[10px] flex-shrink-0 w-[70px] text-right" title="Tüm yarışlarında kaç kez ilk 3'e girdi / kaç yarış">${r.cs && r.cs.starts ? `İlk3 <strong class="text-[#0F291E]">${(r.cs.w1 || 0) + (r.cs.w2 || 0) + (r.cs.w3 || 0)}/${r.cs.starts}</strong>` : ''}</span>
-          </div>
-          ${r.better.length ? `<div class="text-[10px] text-[#0F291E] pl-9 leading-snug">Bugünden iyi koşular <span class="text-[#78716C]">(eskiden yeniye)</span>: ${r.better.map(b => `<strong>${b.label}</strong> (${b.starts}K${b.best_pos ? `, en iyi ${b.best_pos}.` : ''}${b.last_date ? `, son ${shortDate(b.last_date)}` : ''})`).join(' → ')}</div>` : ''}
-          ${open && r.cb && r.cb.length ? `<div class="pl-9 pt-1">${[...r.cb].sort((a, b) => classScore(b.key) - classScore(a.key)).map(chip).join('')}</div>` : ''}
-        </div>`).join('')}
-    </div>
-    <button onclick="STATE.classOpen = !STATE.classOpen; renderClassCard(STATE.program.races[STATE.currentRaceIndex])"
-      class="mt-2 w-full py-1.5 rounded-lg ${open ? 'bg-[#EFECE4] text-[#18181B]' : 'bg-[#0F291E] text-[#F9F6F0]'} text-[11px] font-extrabold">
-      ${open ? '▲ Sınıf ayrıntısını gizle' : '📋 Atların koştuğu tüm sınıflar'}
-    </button>
-    <div class="text-[9px] text-[#78716C] mt-1">Sınıf sırası: Grup 1 → Grup 2 → Grup 3 → KV → Şartlı 5 ≈ Handikap 24 → Şartlı 4 → Şartlı 3 → Şartlı 2 ≈ Handikap 15 → Şartlı 1 = Maiden → Satış. Yeşil: bugünkünden iyi sınıf. İlk3: atın tüm koşularında ilk 3'e girme yüzdesi. ${pending ? 'Karneler yüklendikçe sıralama güncellenir.' : ''}</div>`;
+    <h3 class="serif-title text-sm font-bold text-[#0F291E] mb-1">Teknik Puan Sıralaması</h3>
+    <ol class="divide-y divide-[#E8E3D8]">
+      ${horses.map((h, index) => `
+        <li>
+          <button type="button" onclick="openHorseModal(${h.no})"
+            class="flex w-full items-center gap-2 py-1.5 text-left text-[11px]">
+            <span class="mono w-6 flex-shrink-0 font-extrabold text-[#0F291E]" title="Puan sırası">${hasScore(h) ? `${index + 1}.` : '—'}</span>
+            <span class="mono w-7 flex-shrink-0 text-[#57534E]" title="At numarası">#${h.no}</span>
+            <span class="flex-1 font-bold text-[#18181B]">${h.name}</span>
+            <strong class="mono flex-shrink-0 text-[#0F291E]">${hasScore(h) ? h.quant_score.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : 'Puan yok'}</strong>
+          </button>
+        </li>`).join('')}
+    </ol>`;
 }
 
 function isMaidenRace(race) {
@@ -1039,7 +993,6 @@ function isCurrentRace(race) {
   return STATE.program && STATE.program.races[STATE.currentRaceIndex] === race;
 }
 
-const classArchive = new WeakMap();
 const identityRequests = new WeakMap();
 const identityFailures = new WeakMap();
 const raceExtrasRequests = new WeakSet();
@@ -1087,16 +1040,6 @@ function loadRaceExtras(race) {
     : needsFetch(identityFailures.get(h)));
   if (queue.length) raceExtrasRequests.add(race);
   race.horses.filter(h => !queue.includes(h)).forEach(h => paintHorseExtras(race, h));
-  const date = STATE.program.date;
-  const loadClassArchive = async h => {
-    if (classArchive.has(h) || !h.sire || !h.dam) return;
-    const query = new URLSearchParams({ name: h.name, sire: h.sire, dam: h.dam, date });
-    try {
-      classArchive.set(h, await fetchJSON(`/api/horse_class_archive?${query}`));
-    } catch {
-      // The primary history error remains visible if the archive has no match.
-    }
-  };
   let active = 0;
   const next = () => {
     if (!active && (!queue.length || !isCurrentRace(race))) raceExtrasRequests.delete(race);
@@ -1115,11 +1058,8 @@ function loadRaceExtras(race) {
           if (!isCurrentRace(race)) return;
           return fetchJSON(`/api/horse_history?lite=1&at_id=${encodeURIComponent(atId)}&weight=${h.weight}&dist=${race.distance_m}&arab=${isArab}`)
             .then(d => { d._dist = race.distance_m; if (!(STATE.extras[atId] || {})._full) STATE.extras[atId] = d; })
-            .catch(async () => {
-              await loadClassArchive(h);
-              if (!(STATE.extras[atId] || {})._full) STATE.extras[atId] = { failed: true, failedAt: Date.now() };
-            });
-        }, () => isCurrentRace(race) ? loadClassArchive(h) : undefined)
+            .catch(() => { if (!(STATE.extras[atId] || {})._full) STATE.extras[atId] = { failed: true, failedAt: Date.now() }; });
+        }, () => {})
         .finally(() => {
           active--;
           if (isCurrentRace(race)) paintHorseExtras(race, h);
@@ -1595,7 +1535,7 @@ function renderRaceWarnings(race) {
 let DIST_CMP_TIMER = null;
 function scheduleDistanceCompare(race) {
   clearTimeout(DIST_CMP_TIMER);
-  DIST_CMP_TIMER = setTimeout(() => { if (isCurrentRace(race)) { renderDistanceCompare(race); renderRaceWarnings(race); renderClassCard(race); } }, 150);
+  DIST_CMP_TIMER = setTimeout(() => { if (isCurrentRace(race)) { renderDistanceCompare(race); renderRaceWarnings(race); } }, 150);
 }
 
 function raceSurfaceName(race) {
