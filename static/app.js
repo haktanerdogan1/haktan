@@ -232,7 +232,9 @@ function autoRefreshDue() {
   if (!p || document.visibilityState !== 'visible' || p.date !== todayStr()) return false;
   const modalOpen = !document.getElementById('horseModal').classList.contains('hidden')
     || !document.getElementById('jockeyModal').classList.contains('hidden');
-  return !modalOpen && Date.now() / 1000 - (p.fetched_ts || 0) > AUTO_REFRESH_MS / 1000 - 5;
+  // Yedek moddaysa (TJK kapalı) her dakika dene: açılınca tam bülten hemen gelsin
+  const every = p.degraded || p.stale ? 60 : AUTO_REFRESH_MS / 1000;
+  return !modalOpen && Date.now() / 1000 - (p.fetched_ts || 0) > every - 5;
 }
 function autoRefresh() {
   if (autoRefreshDue()) loadProgram(STATE.currentCityId, false, { keepRace: true, silent: true });
@@ -1219,7 +1221,9 @@ function horseExtrasHTML(race, h) {
   const ex = h.at_id ? STATE.extras[h.at_id] : null;
   let karne;
   if (!h.at_id) {
-    karne = '<span class="text-[#78716C]">Karne: TJK kimliği yok</span>';
+    karne = STATE.program.degraded
+      ? '<span class="text-[#7A1C1C]">⚠️ Yedek mod: TJK şu an kapalı, karne birazdan gelecek</span>'
+      : '<span class="text-[#78716C]">Karne: TJK kimliği yok</span>';
   } else if (!ex || (ex.failed && needsFetch(ex))) {
     karne = '<span class="text-[#78716C]">⏳ Derece karnesi yükleniyor…</span>';
   } else if (ex.failed || !ex.career_stats) {
@@ -2521,7 +2525,9 @@ function openHorseModal(horseNo) {
   ensureRaceIdman(race).then(paintIdman);
 
   if (!h.at_id) {
-    showHistoryError(race.kosu_kodu
+    showHistoryError(STATE.program.degraded
+      ? 'Yedek mod: TJK sayfaları şu an kapalı olduğu için bülten yalnız CSV\'den geldi; geçmiş koşu, soyağacı ve idman şimdilik yok. Sayfa her dakika yeniden deniyor; TJK açılınca kendiliğinden gelir (↻ ile de deneyebilirsiniz).'
+      : race.kosu_kodu
       ? 'Bu safkanın TJK kimliği bültende bulunamadı; geçmiş koşu, soyağacı ve pist karnesi çekilemedi.'
       : 'Yabancı hipodrom: TJK bu safkanın geçmiş koşu, soyağacı ve idman kayıtlarını yayınlamıyor.');
   } else {

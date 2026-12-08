@@ -39,7 +39,7 @@ TJK at yarışı bülteni için analiz sitesi. Bülten, at karneleri, form, sın
 |---|---|
 | `static/index.html` | Sayfa iskeleti, açılır pencereler, alt menü, açılış ekranı |
 | `static/app.js` | Tüm arayüz mantığı (kartlar, sekmeler, simülasyon, dayı, sınıf, idman…) |
-| `static/sw.js` | Çevrimdışı/önbellek (her arayüz değişikliğinde `VERSION` artırılır, şu an `padok-v20`) |
+| `static/sw.js` | Çevrimdışı/önbellek (her arayüz değişikliğinde `VERSION` artırılır, şu an `padok-v21`) |
 | `static/img/dayi.svg` | Dayı çizimi (özgün) |
 | `static/img/giris.jpg` | Açılış ekranı fotoğrafı (5 sn) |
 | `static/data/maiden_model.json` | Maiden modeli ağırlıkları |
