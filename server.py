@@ -3262,6 +3262,28 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
 
     def _do_get(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/horse_identity":
+            params = urllib.parse.parse_qs(parsed.query)
+            try:
+                import maiden as MD
+                name = html_lib.unescape(params.get("name", [""])[0]).strip()
+                sire = html_lib.unescape(params.get("sire", [""])[0]).strip()
+                dam = html_lib.unescape(params.get("dam", [""])[0]).strip()
+                if not name or len(name) > 100:
+                    raise ValueError("Geçersiz at adı")
+                irk = "Arap" if params.get("arab", ["0"])[0] == "1" else "İngiliz"
+                horse = MD.find_horse(name, irk=irk)
+                if not horse:
+                    raise ValueError("TJK at aramasında eşleşme bulunamadı")
+                normalize = lambda value: MD._clean_name(strip_country(value))
+                for field, expected in (("sire", sire), ("dam", dam)):
+                    if expected and normalize(horse.get(field, "")) != normalize(expected):
+                        raise ValueError("At adı bulundu ancak anne/baba bilgisi eşleşmedi")
+                self.send_json(200, {"ok": True, "data": horse})
+            except Exception as e:
+                self.send_json(503, {"ok": False, "error": str(e)})
+            return
+
         if parsed.path == "/api/horse_history":
             params = urllib.parse.parse_qs(parsed.query)
             at_id = params.get("at_id", [None])[0]

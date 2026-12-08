@@ -2541,11 +2541,15 @@ function openHorseModal(horseNo) {
   ensureRaceIdman(race).then(paintIdman);
 
   if (!h.at_id) {
-    showHistoryError(STATE.program.degraded
-      ? 'Yedek mod: TJK sayfaları şu an kapalı olduğu için bülten yalnız CSV\'den geldi; geçmiş koşu, soyağacı ve idman şimdilik yok. Sayfa her dakika yeniden deniyor; TJK açılınca kendiliğinden gelir (↻ ile de deneyebilirsiniz).'
-      : race.kosu_kodu
-      ? 'Bu safkanın TJK kimliği bültende bulunamadı; geçmiş koşu, soyağacı ve pist karnesi çekilemedi.'
-      : 'Yabancı hipodrom: TJK bu safkanın geçmiş koşu, soyağacı ve idman kayıtlarını yayınlamıyor.');
+    showHistoryError('TJK at kimliği aranıyor; geçmiş kayıtları getirilecek…');
+    const arab = (race.age_group || '').toLowerCase().includes('arap') ? '1' : '0';
+    fetchJSON(`/api/horse_identity?name=${encodeURIComponent(h.name)}&sire=${encodeURIComponent(h.sire || '')}&dam=${encodeURIComponent(h.dam || '')}&arab=${arab}`)
+      .then(identity => {
+        h.at_id = identity.at_id;
+        if (token !== HORSE_MODAL_TOKEN || !isCurrentRace(race)) return;
+        openHorseModal(horseNo);
+      })
+      .catch(err => showHistoryError('TJK at kaydı alınamadı: ' + err.message));
   } else {
     const irk = (race.age_group || '').toLowerCase().includes('arap') ? '2' : ((race.age_group || '').toLowerCase().includes('ingiliz') ? '1' : '');
     fetchJSON(`/api/horse_relatives?at_id=${encodeURIComponent(h.at_id)}&irk=${irk}&part=parents`)
