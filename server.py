@@ -329,7 +329,11 @@ def cities_from_csv(date_str):
     def probe(item):
         name, cid = item
         try:
-            text = fetch_cached(program_csv_url(date_str, name), 600)
+            url = program_csv_url(date_str, name)
+            text = cache_get("raw_" + url, 120)
+            if text is None:
+                text = fetch_url(url, timeout=6, retries=0, max_wait=2)
+                cache_set("raw_" + url, text)
         except Exception:
             return None
         m = re.search(r'1\.\s*Ko[sş]u\s*:\s*(\d{1,2})[\.:](\d{2})', text)
@@ -2892,13 +2896,13 @@ def slim_jockey_stats(js):
     return out
 
 
-def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True):
+def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True, csv_only=False):
     """
     Fetches live TJK program for the selected date & city.
     Downloads both the HTML page (to discover the official CSV URL and jersey icons)
     and the official TJK CSV data file.
     """
-    cities = get_available_cities(date_str, with_times=True)
+    cities = cities_from_csv(date_str) if csv_only else get_available_cities(date_str, with_times=True)
     if not cities:
         raise ValueError(f"{date_str} tarihinde yerli hipodromlarda yarış yok.")
 
@@ -2916,7 +2920,7 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
     if not target_city:
         target_city = cities[0]
 
-    cache_key = f"prog_{date_str}_{target_city['id']}_{int(bool(with_jockeys))}"
+    cache_key = f"prog_{date_str}_{target_city['id']}_{int(bool(with_jockeys))}" + ("_csv" if csv_only else "")
     ttl = program_ttl(date_str)
     cached = cache_get(cache_key, ttl)
     if cached is not None:
@@ -2925,6 +2929,8 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
     # İl sayfası güncel ganyanı taşır: bugün için kısa saklanır
     degraded = False
     try:
+        if csv_only:
+            raise TJKBusy("Doğrudan günlük CSV bülteni")
         city_html = fetch_cached(target_city["url"], 90 if ttl == TTL_PROGRAM_TODAY else 240)
     except Exception:
         # YEDEK MOD: TJK sayfaları kapalı; bülten yalnız CSV'den (forma, at kimliği, canlı ganyan yok)
@@ -2951,7 +2957,9 @@ def fetch_city_program(date_str, city_id=None, city_name=None, with_jockeys=True
     safe_path = urllib.parse.quote(urllib.parse.unquote(parsed.path), safe="/:.-_")
     safe_csv_url = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, safe_path, parsed.query, parsed.fragment))
 
-    csv_text = fetch_url(safe_csv_url, encoding="utf-8-sig")
+    csv_text = (cache_get("raw_" + safe_csv_url, 120) if csv_only else None)
+    if csv_text is None:
+        csv_text = fetch_url(safe_csv_url, encoding="utf-8-sig", timeout=8, retries=0, max_wait=2) if csv_only else fetch_url(safe_csv_url, encoding="utf-8-sig")
     program_data = parse_tjk_csv(csv_text, html_extras)
     program_data["city_id"] = target_city["id"]
     program_data["city_name"] = target_city["name"]
@@ -3430,7 +3438,8 @@ class TurfQuantHandler(SimpleHTTPRequestHandler):
                 if city_id and params.get("refresh", ["0"])[0] != "1":
                     data = stale_program(date_str, city_id)  # eskiyse anında göster, arkada yenile
                 try:
-                    data = data or fetch_city_program(date_str, city_id=city_id, city_name=city_name)
+                    data = data or fetch_city_program(date_str, city_id=city_id, city_name=city_name,
+                                                     csv_only=params.get("csv_only", ["0"])[0] == "1")
                 except Exception:
                     # TJK yanıt vermiyor / sınırladı: son çekilen kopya (1 saate kadar) gösterilir
                     old = cache_peek(f"prog_{date_str}_{city_id}_1", 3600) if city_id else None
