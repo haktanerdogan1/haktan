@@ -90,7 +90,8 @@ TJK at yarışı bülteni için analiz sitesi. Bülten, at karneleri, form, sın
   - **Hız sınırı:** sorgu sayfaları kullanıcı yokken dakikada en fazla 30 istek; 429/403 gelince o sayfa türü 15 sn'den 8 dk'ya kadar bekler; tekrar deneme yok.
   - **Yedek mod:** TJK sayfaları kapalıyken bülten CSV'den kurulur (atlar, AGF, model var; forma, karne, idman yok). Başlıkta "⚠️ Yedek mod" yazar. TJK açılınca kendiliğinden düzelir.
   - Ön hazırlıktan antrenör ve aile sorguları çıkarıldı.
-- Durum (08.12 akşam): site açılıyor, **yedek modda**; TJK sayfaları hâlâ sınırlı.
+  - **Sayfa tarafı yedek:** bülten 12 sn'de gelmezse sayfa `&csv_only=1` ile doğrudan CSV bülteni ister (08.12 20:24 commit `48ca21b`). Yedek moddayken sayfa her dakika yeniden dener; TJK açılınca tam bülten kendiliğinden gelir.
+- Durum (08.12 akşam): site açılıyor; TJK sınırı açılıp kapanıyor, sunucu her yeniden başladığında bir süre **yedek modda** kalabiliyor.
 - `/health` sayfasında `tjk` bölümü: her sayfa türü için kaç 429 alındığı ve kalan bekleme süresi.
 
 **Yapılmaması gerekenler:** TJK'nın engelini aşmak için tarayıcı kimliği değiştirmek, farklı IP/proxy kullanmak vb. Bunlar doğru değil; TJK bilerek sınırlıyor.
