@@ -84,7 +84,23 @@ async function loadProgram(cityId = null, forceRefresh = false, opts = {}) {
     if (cityId) url += `&city_id=${encodeURIComponent(cityId)}`;
     if (STATE.weights) url += `&w=${WEIGHT_KEYS.map(k => STATE.weights[k]).join(',')}`;
 
-    const res = await fetch(url);
+    const requestProgram = async (target, timeoutMs) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(target, { signal: controller.signal });
+        const body = await response.text();
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return { json: async () => JSON.parse(body) };
+      } finally { clearTimeout(timer); }
+    };
+    let res;
+    try {
+      res = await requestProgram(url, 12000);
+    } catch (error) {
+      // Aynı tarih ve hipodrom: HTML/istatistik sayfalarını beklemeden CSV oku.
+      res = await requestProgram(url + '&csv_only=1', 25000);
+    }
     let json;
     try {
       json = await res.json();
