@@ -1639,7 +1639,10 @@ def fetch_class_archive(name, sire, dam, race_date):
     if not title or horse_key(clean_cell(title[1])) != slug or not pedigree:
         raise ValueError("Arşivde at kimliği doğrulanamadı")
     parents = re.findall(r'<div\b[^>]*class="[^"]*\bsoy-h\b[^"]*\bk1\b[^"]*"[^>]*>(.*?)</div>', pedigree[1], re.S)
-    if [horse_key(clean_cell(p)) for p in parents[:2]] != [horse_key(sire), horse_key(dam)]:
+    def parent_key(value):
+        return horse_key(re.sub(r"['’]", "", value))
+
+    if [parent_key(clean_cell(p)) for p in parents[:2]] != [parent_key(sire), parent_key(dam)]:
         raise ValueError("Arşivde anne veya baba eşleşmedi")
 
     domestic = {tr_upper(city) for city in DOMESTIC_CITY_IDS}
