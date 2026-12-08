@@ -161,3 +161,5 @@ Bülten kartlarında (koşu açılınca arka planda yüklenir) ve safkan pencere
 * TJK aynı anda çok istek gelince var olan sayfalara da 404 döndürür: sunucu genelinde en fazla 6 eşzamanlı TJK isteği yapılır; 404/429/5xx ve zaman aşımlarında artan beklemeyle 2 kez yeniden denenir.
 * Eksik (hatalı) sonuçlar uzun süre önbellekte tutulmaz; bir sonraki istekte tamamlanır.
 * Aynı adlı Arap ve İngiliz aygır/kısrak karışmaması için akraba sorguları ırk filtresiyle yapılır.
+
+> Devir notu, dosya haritası, mevcut durum ve sıradaki işler: [DEVIR.md](DEVIR.md)
